@@ -51,7 +51,7 @@ export function truncateTestTables(): void {
     sqlite.exec(
       "DELETE FROM idempotency_keys; DELETE FROM test_documents; DELETE FROM test_probe;" +
         " DELETE FROM user_base_access; DELETE FROM session; DELETE FROM account;" +
-        " DELETE FROM user; DELETE FROM bases;",
+        " DELETE FROM user; DELETE FROM equipment_types; DELETE FROM bases;",
     );
   } finally {
     sqlite.pragma("foreign_keys = ON");
