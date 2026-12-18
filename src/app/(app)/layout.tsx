@@ -9,6 +9,9 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+// The authenticated shell reads the session on every request; never prerender it.
+export const dynamic = "force-dynamic";
+
 /**
  * Authenticated shell. The session check here is a rendering/UX redirect
  * only; /api/v1 handlers remain the authorization boundary (HLD 6.5).
