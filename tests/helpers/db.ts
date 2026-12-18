@@ -49,7 +49,9 @@ export function truncateTestTables(): void {
   sqlite.pragma("foreign_keys = OFF");
   try {
     sqlite.exec(
-      "DELETE FROM idempotency_keys; DELETE FROM test_documents; DELETE FROM test_probe;",
+      "DELETE FROM idempotency_keys; DELETE FROM test_documents; DELETE FROM test_probe;" +
+        " DELETE FROM user_base_access; DELETE FROM session; DELETE FROM account;" +
+        " DELETE FROM user; DELETE FROM bases;",
     );
   } finally {
     sqlite.pragma("foreign_keys = ON");
@@ -60,6 +62,33 @@ export function ensureTestUser(id = "user_test"): void {
   getSqlite()
     .prepare("INSERT OR IGNORE INTO user (id, name, email) VALUES (?, ?, ?)")
     .run(id, "Test User", `${id}@example.test`);
+}
+
+/** Inserts a user with an explicit role and active flag (RBAC tests). */
+export function ensureTestUserWithRole(
+  id: string,
+  role: "ADMIN" | "BASE_COMMANDER" | "LOGISTICS_OFFICER",
+  isActive = true,
+): void {
+  getSqlite()
+    .prepare(
+      "INSERT INTO user (id, name, email, role, is_active) VALUES (?, ?, ?, ?, ?)",
+    )
+    .run(id, `User ${id}`, `${id}@example.test`, role, isActive ? 1 : 0);
+}
+
+/** Inserts a base row for scope and base-access tests. */
+export function ensureTestBase(
+  id: string,
+  code: string,
+  name = `Base ${code}`,
+): void {
+  const now = new Date().toISOString();
+  getSqlite()
+    .prepare(
+      "INSERT INTO bases (id, code, name, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
+    )
+    .run(id, code, name, now, now);
 }
 
 export function teardownTestDatabase(): void {
