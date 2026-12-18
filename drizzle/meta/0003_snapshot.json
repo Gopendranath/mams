@@ -1,0 +1,3063 @@
+{
+  "id": "71ef7eff-7418-4605-94f7-c2a9dcd138b5",
+  "prevId": "720a9997-6a87-4963-8d36-12673cf176e2",
+  "version": "6",
+  "dialect": "sqlite",
+  "tables": {
+    "account": {
+      "name": "account",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "provider_id": {
+          "name": "provider_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "access_token": {
+          "name": "access_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "refresh_token": {
+          "name": "refresh_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "id_token": {
+          "name": "id_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "access_token_expires_at": {
+          "name": "access_token_expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "refresh_token_expires_at": {
+          "name": "refresh_token_expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "password": {
+          "name": "password",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "account_userId_idx": {
+          "name": "account_userId_idx",
+          "columns": [
+            "user_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "account_user_id_user_id_fk": {
+          "name": "account_user_id_user_id_fk",
+          "tableFrom": "account",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "session": {
+      "name": "session",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "token": {
+          "name": "token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ip_address": {
+          "name": "ip_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "session_token_unique": {
+          "name": "session_token_unique",
+          "columns": [
+            "token"
+          ],
+          "isUnique": true
+        },
+        "session_userId_idx": {
+          "name": "session_userId_idx",
+          "columns": [
+            "user_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "session_user_id_user_id_fk": {
+          "name": "session_user_id_user_id_fk",
+          "tableFrom": "session",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "user": {
+      "name": "user",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "email_verified": {
+          "name": "email_verified",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "image": {
+          "name": "image",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false,
+          "default": "'LOGISTICS_OFFICER'"
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false,
+          "default": true
+        }
+      },
+      "indexes": {
+        "user_email_unique": {
+          "name": "user_email_unique",
+          "columns": [
+            "email"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "verification": {
+      "name": "verification",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "identifier": {
+          "name": "identifier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "value": {
+          "name": "value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
+        }
+      },
+      "indexes": {
+        "verification_identifier_idx": {
+          "name": "verification_identifier_idx",
+          "columns": [
+            "identifier"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "assignment_items": {
+      "name": "assignment_items",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "assignment_id": {
+          "name": "assignment_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "equipment_type_id": {
+          "name": "equipment_type_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "quantity": {
+          "name": "quantity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "returned_qty": {
+          "name": "returned_qty",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "expended_qty": {
+          "name": "expended_qty",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ix_assignment_items_assignment": {
+          "name": "ix_assignment_items_assignment",
+          "columns": [
+            "assignment_id"
+          ],
+          "isUnique": false
+        },
+        "ix_assignment_items_equipment": {
+          "name": "ix_assignment_items_equipment",
+          "columns": [
+            "equipment_type_id"
+          ],
+          "isUnique": false
+        },
+        "ux_assignment_items_assignment_asset": {
+          "name": "ux_assignment_items_assignment_asset",
+          "columns": [
+            "assignment_id",
+            "asset_id"
+          ],
+          "where": "\"assignment_items\".\"asset_id\" IS NOT NULL",
+          "isUnique": true
+        },
+        "ux_assignment_items_assignment_type": {
+          "name": "ux_assignment_items_assignment_type",
+          "columns": [
+            "assignment_id",
+            "equipment_type_id"
+          ],
+          "where": "\"assignment_items\".\"asset_id\" IS NULL",
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "assignment_items_assignment_id_assignments_id_fk": {
+          "name": "assignment_items_assignment_id_assignments_id_fk",
+          "tableFrom": "assignment_items",
+          "columnsFrom": [
+            "assignment_id"
+          ],
+          "tableTo": "assignments",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "assignment_items_equipment_type_id_equipment_types_id_fk": {
+          "name": "assignment_items_equipment_type_id_equipment_types_id_fk",
+          "tableFrom": "assignment_items",
+          "columnsFrom": [
+            "equipment_type_id"
+          ],
+          "tableTo": "equipment_types",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "assignment_items_asset_id_assets_id_fk": {
+          "name": "assignment_items_asset_id_assets_id_fk",
+          "tableFrom": "assignment_items",
+          "columnsFrom": [
+            "asset_id"
+          ],
+          "tableTo": "assets",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_assignment_items_quantity": {
+          "name": "ck_assignment_items_quantity",
+          "value": "\"assignment_items\".\"quantity\" > 0"
+        },
+        "ck_assignment_items_serialized_quantity": {
+          "name": "ck_assignment_items_serialized_quantity",
+          "value": "\"assignment_items\".\"asset_id\" IS NULL OR \"assignment_items\".\"quantity\" = 1"
+        },
+        "ck_assignment_items_returned_qty": {
+          "name": "ck_assignment_items_returned_qty",
+          "value": "\"assignment_items\".\"returned_qty\" >= 0"
+        },
+        "ck_assignment_items_expended_qty": {
+          "name": "ck_assignment_items_expended_qty",
+          "value": "\"assignment_items\".\"expended_qty\" >= 0"
+        },
+        "ck_assignment_items_settled_lte_quantity": {
+          "name": "ck_assignment_items_settled_lte_quantity",
+          "value": "\"assignment_items\".\"returned_qty\" + \"assignment_items\".\"expended_qty\" <= \"assignment_items\".\"quantity\""
+        }
+      }
+    },
+    "assignment_returns": {
+      "name": "assignment_returns",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "assignment_item_id": {
+          "name": "assignment_item_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "quantity": {
+          "name": "quantity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "returned_at": {
+          "name": "returned_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "returned_by_id": {
+          "name": "returned_by_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "client_operation_id": {
+          "name": "client_operation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ix_assignment_returns_item_returned": {
+          "name": "ix_assignment_returns_item_returned",
+          "columns": [
+            "assignment_item_id",
+            "returned_at"
+          ],
+          "isUnique": false
+        },
+        "ux_assignment_returns_operation": {
+          "name": "ux_assignment_returns_operation",
+          "columns": [
+            "client_operation_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "assignment_returns_assignment_item_id_assignment_items_id_fk": {
+          "name": "assignment_returns_assignment_item_id_assignment_items_id_fk",
+          "tableFrom": "assignment_returns",
+          "columnsFrom": [
+            "assignment_item_id"
+          ],
+          "tableTo": "assignment_items",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "assignment_returns_returned_by_id_user_id_fk": {
+          "name": "assignment_returns_returned_by_id_user_id_fk",
+          "tableFrom": "assignment_returns",
+          "columnsFrom": [
+            "returned_by_id"
+          ],
+          "tableTo": "user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_assignment_returns_quantity": {
+          "name": "ck_assignment_returns_quantity",
+          "value": "\"assignment_returns\".\"quantity\" > 0"
+        },
+        "ck_assignment_returns_notes": {
+          "name": "ck_assignment_returns_notes",
+          "value": "\"assignment_returns\".\"notes\" IS NULL OR length(\"assignment_returns\".\"notes\") <= 500"
+        }
+      }
+    },
+    "assignments": {
+      "name": "assignments",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "base_id": {
+          "name": "base_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "assignee_name": {
+          "name": "assignee_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "assignee_service_number": {
+          "name": "assignee_service_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "assignee_rank": {
+          "name": "assignee_rank",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "assignee_unit": {
+          "name": "assignee_unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "assigned_at": {
+          "name": "assigned_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'OPEN'"
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "client_operation_id": {
+          "name": "client_operation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_by_id": {
+          "name": "created_by_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ux_assignments_operation": {
+          "name": "ux_assignments_operation",
+          "columns": [
+            "client_operation_id"
+          ],
+          "isUnique": true
+        },
+        "ix_assignments_base_status": {
+          "name": "ix_assignments_base_status",
+          "columns": [
+            "base_id",
+            "status"
+          ],
+          "isUnique": false
+        },
+        "ix_assignments_base_assigned_at": {
+          "name": "ix_assignments_base_assigned_at",
+          "columns": [
+            "base_id",
+            "assigned_at"
+          ],
+          "isUnique": false
+        },
+        "ix_assignments_service_number": {
+          "name": "ix_assignments_service_number",
+          "columns": [
+            "assignee_service_number"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "assignments_base_id_bases_id_fk": {
+          "name": "assignments_base_id_bases_id_fk",
+          "tableFrom": "assignments",
+          "columnsFrom": [
+            "base_id"
+          ],
+          "tableTo": "bases",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "assignments_created_by_id_user_id_fk": {
+          "name": "assignments_created_by_id_user_id_fk",
+          "tableFrom": "assignments",
+          "columnsFrom": [
+            "created_by_id"
+          ],
+          "tableTo": "user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_assignments_status": {
+          "name": "ck_assignments_status",
+          "value": "\"assignments\".\"status\" IN ('OPEN', 'PARTIALLY_RETURNED', 'RETURNED')"
+        },
+        "ck_assignments_closed_at": {
+          "name": "ck_assignments_closed_at",
+          "value": "(\"assignments\".\"status\" = 'RETURNED') = (\"assignments\".\"closed_at\" IS NOT NULL)"
+        },
+        "ck_assignments_assignee_name": {
+          "name": "ck_assignments_assignee_name",
+          "value": "length(trim(\"assignments\".\"assignee_name\")) BETWEEN 1 AND 200"
+        },
+        "ck_assignments_service_number": {
+          "name": "ck_assignments_service_number",
+          "value": "length(\"assignments\".\"assignee_service_number\") BETWEEN 1 AND 64"
+        },
+        "ck_assignments_rank": {
+          "name": "ck_assignments_rank",
+          "value": "length(\"assignments\".\"assignee_rank\") BETWEEN 1 AND 64"
+        },
+        "ck_assignments_unit": {
+          "name": "ck_assignments_unit",
+          "value": "length(\"assignments\".\"assignee_unit\") BETWEEN 1 AND 120"
+        },
+        "ck_assignments_notes": {
+          "name": "ck_assignments_notes",
+          "value": "\"assignments\".\"notes\" IS NULL OR length(\"assignments\".\"notes\") <= 1000"
+        },
+        "ck_assignments_assigned_at": {
+          "name": "ck_assignments_assigned_at",
+          "value": "\"assignments\".\"assigned_at\" GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'"
+        }
+      }
+    },
+    "expenditure_items": {
+      "name": "expenditure_items",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expenditure_id": {
+          "name": "expenditure_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "equipment_type_id": {
+          "name": "equipment_type_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "quantity": {
+          "name": "quantity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "assignment_item_id": {
+          "name": "assignment_item_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ix_expenditure_items_expenditure": {
+          "name": "ix_expenditure_items_expenditure",
+          "columns": [
+            "expenditure_id"
+          ],
+          "isUnique": false
+        },
+        "ix_expenditure_items_assignment": {
+          "name": "ix_expenditure_items_assignment",
+          "columns": [
+            "assignment_item_id"
+          ],
+          "isUnique": false
+        },
+        "ux_expenditure_items_asset": {
+          "name": "ux_expenditure_items_asset",
+          "columns": [
+            "expenditure_id",
+            "asset_id"
+          ],
+          "where": "\"expenditure_items\".\"asset_id\" IS NOT NULL",
+          "isUnique": true
+        },
+        "ux_expenditure_items_type": {
+          "name": "ux_expenditure_items_type",
+          "columns": [
+            "expenditure_id",
+            "equipment_type_id"
+          ],
+          "where": "\"expenditure_items\".\"asset_id\" IS NULL AND \"expenditure_items\".\"assignment_item_id\" IS NULL",
+          "isUnique": true
+        },
+        "ux_expenditure_items_assignment": {
+          "name": "ux_expenditure_items_assignment",
+          "columns": [
+            "expenditure_id",
+            "assignment_item_id"
+          ],
+          "where": "\"expenditure_items\".\"assignment_item_id\" IS NOT NULL",
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "expenditure_items_expenditure_id_expenditures_id_fk": {
+          "name": "expenditure_items_expenditure_id_expenditures_id_fk",
+          "tableFrom": "expenditure_items",
+          "columnsFrom": [
+            "expenditure_id"
+          ],
+          "tableTo": "expenditures",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "expenditure_items_equipment_type_id_equipment_types_id_fk": {
+          "name": "expenditure_items_equipment_type_id_equipment_types_id_fk",
+          "tableFrom": "expenditure_items",
+          "columnsFrom": [
+            "equipment_type_id"
+          ],
+          "tableTo": "equipment_types",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "expenditure_items_asset_id_assets_id_fk": {
+          "name": "expenditure_items_asset_id_assets_id_fk",
+          "tableFrom": "expenditure_items",
+          "columnsFrom": [
+            "asset_id"
+          ],
+          "tableTo": "assets",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "expenditure_items_assignment_item_id_assignment_items_id_fk": {
+          "name": "expenditure_items_assignment_item_id_assignment_items_id_fk",
+          "tableFrom": "expenditure_items",
+          "columnsFrom": [
+            "assignment_item_id"
+          ],
+          "tableTo": "assignment_items",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_expenditure_items_quantity": {
+          "name": "ck_expenditure_items_quantity",
+          "value": "\"expenditure_items\".\"quantity\" > 0"
+        },
+        "ck_expenditure_items_serialized_quantity": {
+          "name": "ck_expenditure_items_serialized_quantity",
+          "value": "\"expenditure_items\".\"asset_id\" IS NULL OR \"expenditure_items\".\"quantity\" = 1"
+        }
+      }
+    },
+    "expenditures": {
+      "name": "expenditures",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "base_id": {
+          "name": "base_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expended_at": {
+          "name": "expended_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "client_operation_id": {
+          "name": "client_operation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "recorded_by_id": {
+          "name": "recorded_by_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ux_expenditures_operation": {
+          "name": "ux_expenditures_operation",
+          "columns": [
+            "client_operation_id"
+          ],
+          "isUnique": true
+        },
+        "ix_expenditures_base_expended_at": {
+          "name": "ix_expenditures_base_expended_at",
+          "columns": [
+            "base_id",
+            "expended_at"
+          ],
+          "isUnique": false
+        },
+        "ix_expenditures_recorded_by_created": {
+          "name": "ix_expenditures_recorded_by_created",
+          "columns": [
+            "recorded_by_id",
+            "created_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "expenditures_base_id_bases_id_fk": {
+          "name": "expenditures_base_id_bases_id_fk",
+          "tableFrom": "expenditures",
+          "columnsFrom": [
+            "base_id"
+          ],
+          "tableTo": "bases",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "expenditures_recorded_by_id_user_id_fk": {
+          "name": "expenditures_recorded_by_id_user_id_fk",
+          "tableFrom": "expenditures",
+          "columnsFrom": [
+            "recorded_by_id"
+          ],
+          "tableTo": "user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_expenditures_expended_at": {
+          "name": "ck_expenditures_expended_at",
+          "value": "\"expenditures\".\"expended_at\" GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'"
+        },
+        "ck_expenditures_reason": {
+          "name": "ck_expenditures_reason",
+          "value": "length(trim(\"expenditures\".\"reason\")) BETWEEN 1 AND 500"
+        },
+        "ck_expenditures_notes": {
+          "name": "ck_expenditures_notes",
+          "value": "\"expenditures\".\"notes\" IS NULL OR length(\"expenditures\".\"notes\") <= 1000"
+        }
+      }
+    },
+    "audit_logs": {
+      "name": "audit_logs",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "entity_type": {
+          "name": "entity_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "base_id": {
+          "name": "base_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "before_json": {
+          "name": "before_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "after_json": {
+          "name": "after_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "correlation_id": {
+          "name": "correlation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ip_address": {
+          "name": "ip_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {
+        "idx_audit_logs_entity": {
+          "name": "idx_audit_logs_entity",
+          "columns": [
+            "entity_type",
+            "entity_id",
+            "created_at"
+          ],
+          "isUnique": false
+        },
+        "idx_audit_logs_actor": {
+          "name": "idx_audit_logs_actor",
+          "columns": [
+            "actor_id",
+            "created_at"
+          ],
+          "isUnique": false
+        },
+        "idx_audit_logs_base": {
+          "name": "idx_audit_logs_base",
+          "columns": [
+            "base_id",
+            "created_at"
+          ],
+          "isUnique": false
+        },
+        "idx_audit_logs_action": {
+          "name": "idx_audit_logs_action",
+          "columns": [
+            "action",
+            "created_at"
+          ],
+          "isUnique": false
+        },
+        "idx_audit_logs_correlation": {
+          "name": "idx_audit_logs_correlation",
+          "columns": [
+            "correlation_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "audit_logs_actor_id_user_id_fk": {
+          "name": "audit_logs_actor_id_user_id_fk",
+          "tableFrom": "audit_logs",
+          "columnsFrom": [
+            "actor_id"
+          ],
+          "tableTo": "user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "audit_logs_base_id_bases_id_fk": {
+          "name": "audit_logs_base_id_bases_id_fk",
+          "tableFrom": "audit_logs",
+          "columnsFrom": [
+            "base_id"
+          ],
+          "tableTo": "bases",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_audit_logs_action_format": {
+          "name": "ck_audit_logs_action_format",
+          "value": "length(\"audit_logs\".\"action\") <= 64\n        AND \"audit_logs\".\"action\" GLOB '[A-Z][A-Z0-9]*_[A-Z][A-Z0-9_]*'"
+        },
+        "ck_audit_logs_entity_type_format": {
+          "name": "ck_audit_logs_entity_type_format",
+          "value": "length(\"audit_logs\".\"entity_type\") <= 64\n        AND \"audit_logs\".\"entity_type\" GLOB '[A-Z][A-Z0-9_]*'"
+        },
+        "ck_audit_logs_entity_id_length": {
+          "name": "ck_audit_logs_entity_id_length",
+          "value": "length(\"audit_logs\".\"entity_id\") BETWEEN 1 AND 128"
+        },
+        "ck_audit_logs_correlation_id_length": {
+          "name": "ck_audit_logs_correlation_id_length",
+          "value": "length(\"audit_logs\".\"correlation_id\") BETWEEN 1 AND 128"
+        },
+        "ck_audit_logs_ip_address_length": {
+          "name": "ck_audit_logs_ip_address_length",
+          "value": "\"audit_logs\".\"ip_address\" IS NULL OR length(\"audit_logs\".\"ip_address\") <= 45"
+        },
+        "ck_audit_logs_user_agent_length": {
+          "name": "ck_audit_logs_user_agent_length",
+          "value": "\"audit_logs\".\"user_agent\" IS NULL OR length(\"audit_logs\".\"user_agent\") <= 512"
+        },
+        "ck_audit_logs_before_json": {
+          "name": "ck_audit_logs_before_json",
+          "value": "\"audit_logs\".\"before_json\" IS NULL OR json_valid(\"audit_logs\".\"before_json\")"
+        },
+        "ck_audit_logs_after_json": {
+          "name": "ck_audit_logs_after_json",
+          "value": "\"audit_logs\".\"after_json\" IS NULL OR json_valid(\"audit_logs\".\"after_json\")"
+        },
+        "ck_audit_logs_actor_or_system": {
+          "name": "ck_audit_logs_actor_or_system",
+          "value": "\"audit_logs\".\"actor_id\" IS NOT NULL OR \"audit_logs\".\"action\" = 'RECONCILIATION_RUN'"
+        },
+        "ck_audit_logs_snapshot_present": {
+          "name": "ck_audit_logs_snapshot_present",
+          "value": "\"audit_logs\".\"before_json\" IS NOT NULL OR \"audit_logs\".\"after_json\" IS NOT NULL"
+        }
+      }
+    },
+    "user_base_access": {
+      "name": "user_base_access",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "base_id": {
+          "name": "base_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "granted_by": {
+          "name": "granted_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ix_user_base_access_base_user": {
+          "name": "ix_user_base_access_base_user",
+          "columns": [
+            "base_id",
+            "user_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "user_base_access_user_id_user_id_fk": {
+          "name": "user_base_access_user_id_user_id_fk",
+          "tableFrom": "user_base_access",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "user_base_access_base_id_bases_id_fk": {
+          "name": "user_base_access_base_id_bases_id_fk",
+          "tableFrom": "user_base_access",
+          "columnsFrom": [
+            "base_id"
+          ],
+          "tableTo": "bases",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "user_base_access_granted_by_user_id_fk": {
+          "name": "user_base_access_granted_by_user_id_fk",
+          "tableFrom": "user_base_access",
+          "columnsFrom": [
+            "granted_by"
+          ],
+          "tableTo": "user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "user_base_access_user_id_base_id_pk": {
+          "columns": [
+            "user_id",
+            "base_id"
+          ],
+          "name": "user_base_access_user_id_base_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "bases": {
+      "name": "bases",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ux_bases_code": {
+          "name": "ux_bases_code",
+          "columns": [
+            "code"
+          ],
+          "isUnique": true
+        },
+        "ix_bases_active_name": {
+          "name": "ix_bases_active_name",
+          "columns": [
+            "is_active",
+            "name"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_bases_code_format": {
+          "name": "ck_bases_code_format",
+          "value": "\"bases\".\"code\" = upper(\"bases\".\"code\")\n        AND length(\"bases\".\"code\") BETWEEN 2 AND 16\n        AND \"bases\".\"code\" GLOB '[A-Z][A-Z0-9-]*'\n        AND \"bases\".\"code\" NOT GLOB '*[^A-Z0-9-]*'"
+        },
+        "ck_bases_name_length": {
+          "name": "ck_bases_name_length",
+          "value": "length(trim(\"bases\".\"name\")) BETWEEN 2 AND 120"
+        },
+        "ck_bases_is_active": {
+          "name": "ck_bases_is_active",
+          "value": "\"bases\".\"is_active\" IN (0, 1)"
+        }
+      }
+    },
+    "equipment_types": {
+      "name": "equipment_types",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tracking_mode": {
+          "name": "tracking_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "unit_of_measure": {
+          "name": "unit_of_measure",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ux_equipment_types_name": {
+          "name": "ux_equipment_types_name",
+          "columns": [
+            "\"name\" COLLATE NOCASE"
+          ],
+          "isUnique": true
+        },
+        "ix_equipment_types_active_category": {
+          "name": "ix_equipment_types_active_category",
+          "columns": [
+            "is_active",
+            "category"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_equipment_types_category": {
+          "name": "ck_equipment_types_category",
+          "value": "\"equipment_types\".\"category\" IN ('VEHICLE', 'WEAPON', 'AMMUNITION', 'OTHER')"
+        },
+        "ck_equipment_types_tracking_mode": {
+          "name": "ck_equipment_types_tracking_mode",
+          "value": "\"equipment_types\".\"tracking_mode\" IN ('QUANTITY', 'SERIALIZED')"
+        },
+        "ck_equipment_types_name_length": {
+          "name": "ck_equipment_types_name_length",
+          "value": "length(trim(\"equipment_types\".\"name\")) BETWEEN 2 AND 80"
+        },
+        "ck_equipment_types_uom_format": {
+          "name": "ck_equipment_types_uom_format",
+          "value": "length(\"equipment_types\".\"unit_of_measure\") BETWEEN 1 AND 16\n        AND \"equipment_types\".\"unit_of_measure\" GLOB '[A-Z][A-Z0-9_]*'\n        AND \"equipment_types\".\"unit_of_measure\" NOT GLOB '*[^A-Z0-9_]*'"
+        },
+        "ck_equipment_types_is_active": {
+          "name": "ck_equipment_types_is_active",
+          "value": "\"equipment_types\".\"is_active\" IN (0, 1)"
+        }
+      }
+    },
+    "idempotency_keys": {
+      "name": "idempotency_keys",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "endpoint": {
+          "name": "endpoint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "request_hash": {
+          "name": "request_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status_code": {
+          "name": "status_code",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "response_body": {
+          "name": "response_body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "request_id": {
+          "name": "request_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idempotency_keys_user_endpoint_key_uq": {
+          "name": "idempotency_keys_user_endpoint_key_uq",
+          "columns": [
+            "user_id",
+            "endpoint",
+            "key"
+          ],
+          "isUnique": true
+        },
+        "idempotency_keys_expires_at_idx": {
+          "name": "idempotency_keys_expires_at_idx",
+          "columns": [
+            "expires_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "idempotency_keys_user_id_user_id_fk": {
+          "name": "idempotency_keys_user_id_user_id_fk",
+          "tableFrom": "idempotency_keys",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "idempotency_keys_endpoint_check": {
+          "name": "idempotency_keys_endpoint_check",
+          "value": "length(\"idempotency_keys\".\"endpoint\") between 1 and 512"
+        },
+        "idempotency_keys_key_check": {
+          "name": "idempotency_keys_key_check",
+          "value": "length(\"idempotency_keys\".\"key\") between 1 and 255"
+        },
+        "idempotency_keys_request_hash_check": {
+          "name": "idempotency_keys_request_hash_check",
+          "value": "length(\"idempotency_keys\".\"request_hash\") = 64"
+        },
+        "idempotency_keys_status_code_check": {
+          "name": "idempotency_keys_status_code_check",
+          "value": "\"idempotency_keys\".\"status_code\" between 200 and 299"
+        }
+      }
+    },
+    "adjustments": {
+      "name": "adjustments",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "base_id": {
+          "name": "base_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "equipment_type_id": {
+          "name": "equipment_type_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "quantity_delta": {
+          "name": "quantity_delta",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "occurred_at": {
+          "name": "occurred_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ix_adjustments_base_occurred": {
+          "name": "ix_adjustments_base_occurred",
+          "columns": [
+            "base_id",
+            "occurred_at"
+          ],
+          "isUnique": false
+        },
+        "ix_adjustments_type_occurred": {
+          "name": "ix_adjustments_type_occurred",
+          "columns": [
+            "equipment_type_id",
+            "occurred_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "adjustments_base_id_bases_id_fk": {
+          "name": "adjustments_base_id_bases_id_fk",
+          "tableFrom": "adjustments",
+          "columnsFrom": [
+            "base_id"
+          ],
+          "tableTo": "bases",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "adjustments_equipment_type_id_equipment_types_id_fk": {
+          "name": "adjustments_equipment_type_id_equipment_types_id_fk",
+          "tableFrom": "adjustments",
+          "columnsFrom": [
+            "equipment_type_id"
+          ],
+          "tableTo": "equipment_types",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "adjustments_asset_id_assets_id_fk": {
+          "name": "adjustments_asset_id_assets_id_fk",
+          "tableFrom": "adjustments",
+          "columnsFrom": [
+            "asset_id"
+          ],
+          "tableTo": "assets",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "adjustments_actor_id_user_id_fk": {
+          "name": "adjustments_actor_id_user_id_fk",
+          "tableFrom": "adjustments",
+          "columnsFrom": [
+            "actor_id"
+          ],
+          "tableTo": "user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_adjustments_quantity_nonzero": {
+          "name": "ck_adjustments_quantity_nonzero",
+          "value": "\"adjustments\".\"quantity_delta\" <> 0"
+        },
+        "ck_adjustments_reason_length": {
+          "name": "ck_adjustments_reason_length",
+          "value": "length(trim(\"adjustments\".\"reason\")) BETWEEN 5 AND 500"
+        },
+        "ck_adjustments_occurred_at": {
+          "name": "ck_adjustments_occurred_at",
+          "value": "\"adjustments\".\"occurred_at\" GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'"
+        }
+      }
+    },
+    "assets": {
+      "name": "assets",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "equipment_type_id": {
+          "name": "equipment_type_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "serial_number": {
+          "name": "serial_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "base_id": {
+          "name": "base_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ux_assets_type_serial": {
+          "name": "ux_assets_type_serial",
+          "columns": [
+            "equipment_type_id",
+            "serial_number"
+          ],
+          "isUnique": true
+        },
+        "ix_assets_base_type_status": {
+          "name": "ix_assets_base_type_status",
+          "columns": [
+            "base_id",
+            "equipment_type_id",
+            "status"
+          ],
+          "isUnique": false
+        },
+        "ix_assets_status": {
+          "name": "ix_assets_status",
+          "columns": [
+            "status"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "assets_equipment_type_id_equipment_types_id_fk": {
+          "name": "assets_equipment_type_id_equipment_types_id_fk",
+          "tableFrom": "assets",
+          "columnsFrom": [
+            "equipment_type_id"
+          ],
+          "tableTo": "equipment_types",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "assets_base_id_bases_id_fk": {
+          "name": "assets_base_id_bases_id_fk",
+          "tableFrom": "assets",
+          "columnsFrom": [
+            "base_id"
+          ],
+          "tableTo": "bases",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_assets_serial_length": {
+          "name": "ck_assets_serial_length",
+          "value": "length(trim(\"assets\".\"serial_number\")) BETWEEN 1 AND 64"
+        },
+        "ck_assets_status": {
+          "name": "ck_assets_status",
+          "value": "\"assets\".\"status\" IN ('IN_STOCK', 'IN_TRANSIT', 'ASSIGNED', 'EXPENDED', 'RETIRED')"
+        },
+        "ck_assets_location": {
+          "name": "ck_assets_location",
+          "value": "(\"assets\".\"status\" = 'IN_TRANSIT' AND \"assets\".\"base_id\" IS NULL)\n        OR (\"assets\".\"status\" <> 'IN_TRANSIT' AND \"assets\".\"base_id\" IS NOT NULL)"
+        }
+      }
+    },
+    "inventory_balances": {
+      "name": "inventory_balances",
+      "columns": {
+        "base_id": {
+          "name": "base_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "equipment_type_id": {
+          "name": "equipment_type_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "on_hand_qty": {
+          "name": "on_hand_qty",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "assigned_qty": {
+          "name": "assigned_qty",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "inventory_balances_base_id_bases_id_fk": {
+          "name": "inventory_balances_base_id_bases_id_fk",
+          "tableFrom": "inventory_balances",
+          "columnsFrom": [
+            "base_id"
+          ],
+          "tableTo": "bases",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "inventory_balances_equipment_type_id_equipment_types_id_fk": {
+          "name": "inventory_balances_equipment_type_id_equipment_types_id_fk",
+          "tableFrom": "inventory_balances",
+          "columnsFrom": [
+            "equipment_type_id"
+          ],
+          "tableTo": "equipment_types",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "inventory_balances_base_id_equipment_type_id_pk": {
+          "columns": [
+            "base_id",
+            "equipment_type_id"
+          ],
+          "name": "inventory_balances_base_id_equipment_type_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_inventory_balances_on_hand": {
+          "name": "ck_inventory_balances_on_hand",
+          "value": "\"inventory_balances\".\"on_hand_qty\" >= 0"
+        },
+        "ck_inventory_balances_assigned": {
+          "name": "ck_inventory_balances_assigned",
+          "value": "\"inventory_balances\".\"assigned_qty\" >= 0"
+        },
+        "ck_inventory_balances_assigned_lte_on_hand": {
+          "name": "ck_inventory_balances_assigned_lte_on_hand",
+          "value": "\"inventory_balances\".\"assigned_qty\" <= \"inventory_balances\".\"on_hand_qty\""
+        }
+      }
+    },
+    "stock_movements": {
+      "name": "stock_movements",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "base_id": {
+          "name": "base_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "equipment_type_id": {
+          "name": "equipment_type_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "quantity_delta": {
+          "name": "quantity_delta",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "source_type": {
+          "name": "source_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "source_id": {
+          "name": "source_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "source_line_id": {
+          "name": "source_line_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "dedupe_key": {
+          "name": "dedupe_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "occurred_at": {
+          "name": "occurred_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "recorded_at": {
+          "name": "recorded_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ux_stock_movements_dedupe_key": {
+          "name": "ux_stock_movements_dedupe_key",
+          "columns": [
+            "dedupe_key"
+          ],
+          "isUnique": true
+        },
+        "ix_stock_movements_base_type_occurred": {
+          "name": "ix_stock_movements_base_type_occurred",
+          "columns": [
+            "base_id",
+            "equipment_type_id",
+            "occurred_at"
+          ],
+          "isUnique": false
+        },
+        "ix_stock_movements_type_occurred": {
+          "name": "ix_stock_movements_type_occurred",
+          "columns": [
+            "equipment_type_id",
+            "occurred_at"
+          ],
+          "isUnique": false
+        },
+        "ix_stock_movements_occurred": {
+          "name": "ix_stock_movements_occurred",
+          "columns": [
+            "occurred_at"
+          ],
+          "isUnique": false
+        },
+        "ix_stock_movements_base_recorded": {
+          "name": "ix_stock_movements_base_recorded",
+          "columns": [
+            "base_id",
+            "recorded_at"
+          ],
+          "isUnique": false
+        },
+        "ix_stock_movements_asset": {
+          "name": "ix_stock_movements_asset",
+          "columns": [
+            "asset_id"
+          ],
+          "isUnique": false
+        },
+        "ix_stock_movements_source": {
+          "name": "ix_stock_movements_source",
+          "columns": [
+            "source_type",
+            "source_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "stock_movements_base_id_bases_id_fk": {
+          "name": "stock_movements_base_id_bases_id_fk",
+          "tableFrom": "stock_movements",
+          "columnsFrom": [
+            "base_id"
+          ],
+          "tableTo": "bases",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "stock_movements_equipment_type_id_equipment_types_id_fk": {
+          "name": "stock_movements_equipment_type_id_equipment_types_id_fk",
+          "tableFrom": "stock_movements",
+          "columnsFrom": [
+            "equipment_type_id"
+          ],
+          "tableTo": "equipment_types",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "stock_movements_asset_id_assets_id_fk": {
+          "name": "stock_movements_asset_id_assets_id_fk",
+          "tableFrom": "stock_movements",
+          "columnsFrom": [
+            "asset_id"
+          ],
+          "tableTo": "assets",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "stock_movements_actor_id_user_id_fk": {
+          "name": "stock_movements_actor_id_user_id_fk",
+          "tableFrom": "stock_movements",
+          "columnsFrom": [
+            "actor_id"
+          ],
+          "tableTo": "user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_stock_movements_quantity_nonzero": {
+          "name": "ck_stock_movements_quantity_nonzero",
+          "value": "\"stock_movements\".\"quantity_delta\" <> 0"
+        },
+        "ck_stock_movements_kind": {
+          "name": "ck_stock_movements_kind",
+          "value": "\"stock_movements\".\"kind\" IN ('PURCHASE', 'TRANSFER_OUT', 'TRANSFER_IN', 'EXPENDITURE', 'ADJUSTMENT')"
+        },
+        "ck_stock_movements_source_type": {
+          "name": "ck_stock_movements_source_type",
+          "value": "\"stock_movements\".\"source_type\" IN ('PURCHASE', 'TRANSFER', 'EXPENDITURE', 'ADJUSTMENT')"
+        },
+        "ck_stock_movements_sign": {
+          "name": "ck_stock_movements_sign",
+          "value": "(\"stock_movements\".\"kind\" = 'PURCHASE' AND \"stock_movements\".\"quantity_delta\" > 0)\n        OR (\"stock_movements\".\"kind\" = 'TRANSFER_IN' AND \"stock_movements\".\"quantity_delta\" > 0)\n        OR (\"stock_movements\".\"kind\" = 'TRANSFER_OUT' AND \"stock_movements\".\"quantity_delta\" < 0)\n        OR (\"stock_movements\".\"kind\" = 'EXPENDITURE' AND \"stock_movements\".\"quantity_delta\" < 0)\n        OR (\"stock_movements\".\"kind\" = 'ADJUSTMENT' AND \"stock_movements\".\"quantity_delta\" <> 0)"
+        },
+        "ck_stock_movements_source_kind": {
+          "name": "ck_stock_movements_source_kind",
+          "value": "(\"stock_movements\".\"source_type\" = 'PURCHASE' AND \"stock_movements\".\"kind\" = 'PURCHASE')\n        OR (\"stock_movements\".\"source_type\" = 'TRANSFER' AND \"stock_movements\".\"kind\" IN ('TRANSFER_OUT', 'TRANSFER_IN'))\n        OR (\"stock_movements\".\"source_type\" = 'EXPENDITURE' AND \"stock_movements\".\"kind\" = 'EXPENDITURE')\n        OR (\"stock_movements\".\"source_type\" = 'ADJUSTMENT' AND \"stock_movements\".\"kind\" = 'ADJUSTMENT')"
+        },
+        "ck_stock_movements_occurred_at": {
+          "name": "ck_stock_movements_occurred_at",
+          "value": "\"stock_movements\".\"occurred_at\" GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'"
+        }
+      }
+    },
+    "purchase_items": {
+      "name": "purchase_items",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "purchase_id": {
+          "name": "purchase_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "equipment_type_id": {
+          "name": "equipment_type_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "line_no": {
+          "name": "line_no",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tracking_mode": {
+          "name": "tracking_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "quantity": {
+          "name": "quantity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "asset_ids_json": {
+          "name": "asset_ids_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ux_purchase_items_type": {
+          "name": "ux_purchase_items_type",
+          "columns": [
+            "purchase_id",
+            "equipment_type_id"
+          ],
+          "isUnique": true
+        },
+        "ux_purchase_items_line": {
+          "name": "ux_purchase_items_line",
+          "columns": [
+            "purchase_id",
+            "line_no"
+          ],
+          "isUnique": true
+        },
+        "ix_purchase_items_equipment": {
+          "name": "ix_purchase_items_equipment",
+          "columns": [
+            "equipment_type_id",
+            "purchase_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "purchase_items_purchase_id_purchases_id_fk": {
+          "name": "purchase_items_purchase_id_purchases_id_fk",
+          "tableFrom": "purchase_items",
+          "columnsFrom": [
+            "purchase_id"
+          ],
+          "tableTo": "purchases",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "purchase_items_equipment_type_id_equipment_types_id_fk": {
+          "name": "purchase_items_equipment_type_id_equipment_types_id_fk",
+          "tableFrom": "purchase_items",
+          "columnsFrom": [
+            "equipment_type_id"
+          ],
+          "tableTo": "equipment_types",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_purchase_items_line_no": {
+          "name": "ck_purchase_items_line_no",
+          "value": "\"purchase_items\".\"line_no\" > 0"
+        },
+        "ck_purchase_items_quantity": {
+          "name": "ck_purchase_items_quantity",
+          "value": "\"purchase_items\".\"quantity\" > 0"
+        },
+        "ck_purchase_items_tracking_mode": {
+          "name": "ck_purchase_items_tracking_mode",
+          "value": "\"purchase_items\".\"tracking_mode\" IN ('QUANTITY', 'SERIALIZED')"
+        },
+        "ck_purchase_items_asset_ids": {
+          "name": "ck_purchase_items_asset_ids",
+          "value": "(\"purchase_items\".\"tracking_mode\" = 'QUANTITY' AND \"purchase_items\".\"asset_ids_json\" IS NULL)\n        OR (\"purchase_items\".\"tracking_mode\" = 'SERIALIZED'\n          AND \"purchase_items\".\"asset_ids_json\" IS NOT NULL\n          AND json_valid(\"purchase_items\".\"asset_ids_json\")\n          AND json_array_length(\"purchase_items\".\"asset_ids_json\") = \"purchase_items\".\"quantity\")"
+        }
+      }
+    },
+    "purchases": {
+      "name": "purchases",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "base_id": {
+          "name": "base_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "purchase_date": {
+          "name": "purchase_date",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reference": {
+          "name": "reference",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'RECORDED'"
+        },
+        "client_operation_id": {
+          "name": "client_operation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "recorded_by": {
+          "name": "recorded_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "recorded_at": {
+          "name": "recorded_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ux_purchases_operation": {
+          "name": "ux_purchases_operation",
+          "columns": [
+            "client_operation_id"
+          ],
+          "isUnique": true
+        },
+        "ix_purchases_base_date": {
+          "name": "ix_purchases_base_date",
+          "columns": [
+            "base_id",
+            "purchase_date"
+          ],
+          "isUnique": false
+        },
+        "ix_purchases_base_recorded": {
+          "name": "ix_purchases_base_recorded",
+          "columns": [
+            "base_id",
+            "recorded_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "purchases_base_id_bases_id_fk": {
+          "name": "purchases_base_id_bases_id_fk",
+          "tableFrom": "purchases",
+          "columnsFrom": [
+            "base_id"
+          ],
+          "tableTo": "bases",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "purchases_recorded_by_user_id_fk": {
+          "name": "purchases_recorded_by_user_id_fk",
+          "tableFrom": "purchases",
+          "columnsFrom": [
+            "recorded_by"
+          ],
+          "tableTo": "user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_purchases_status": {
+          "name": "ck_purchases_status",
+          "value": "\"purchases\".\"status\" IN ('RECORDED')"
+        },
+        "ck_purchases_date": {
+          "name": "ck_purchases_date",
+          "value": "\"purchases\".\"purchase_date\" GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'\n        AND date(\"purchases\".\"purchase_date\") IS \"purchases\".\"purchase_date\""
+        },
+        "ck_purchases_reference_length": {
+          "name": "ck_purchases_reference_length",
+          "value": "\"purchases\".\"reference\" IS NULL\n        OR length(\"purchases\".\"reference\") BETWEEN 1 AND 200"
+        }
+      }
+    },
+    "transfer_items": {
+      "name": "transfer_items",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "transfer_id": {
+          "name": "transfer_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "equipment_type_id": {
+          "name": "equipment_type_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "quantity": {
+          "name": "quantity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "asset_ids_json": {
+          "name": "asset_ids_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ux_transfer_items_type": {
+          "name": "ux_transfer_items_type",
+          "columns": [
+            "transfer_id",
+            "equipment_type_id"
+          ],
+          "isUnique": true
+        },
+        "ix_transfer_items_transfer": {
+          "name": "ix_transfer_items_transfer",
+          "columns": [
+            "transfer_id"
+          ],
+          "isUnique": false
+        },
+        "ix_transfer_items_equipment": {
+          "name": "ix_transfer_items_equipment",
+          "columns": [
+            "equipment_type_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "transfer_items_transfer_id_transfers_id_fk": {
+          "name": "transfer_items_transfer_id_transfers_id_fk",
+          "tableFrom": "transfer_items",
+          "columnsFrom": [
+            "transfer_id"
+          ],
+          "tableTo": "transfers",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "transfer_items_equipment_type_id_equipment_types_id_fk": {
+          "name": "transfer_items_equipment_type_id_equipment_types_id_fk",
+          "tableFrom": "transfer_items",
+          "columnsFrom": [
+            "equipment_type_id"
+          ],
+          "tableTo": "equipment_types",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_transfer_items_quantity": {
+          "name": "ck_transfer_items_quantity",
+          "value": "\"transfer_items\".\"quantity\" > 0"
+        },
+        "ck_transfer_items_asset_ids": {
+          "name": "ck_transfer_items_asset_ids",
+          "value": "\"transfer_items\".\"asset_ids_json\" IS NULL OR json_valid(\"transfer_items\".\"asset_ids_json\")"
+        }
+      }
+    },
+    "transfers": {
+      "name": "transfers",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "source_base_id": {
+          "name": "source_base_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "destination_base_id": {
+          "name": "destination_base_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'DRAFT'"
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "client_operation_id": {
+          "name": "client_operation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "dispatch_date": {
+          "name": "dispatch_date",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "receive_date": {
+          "name": "receive_date",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "dispatched_by": {
+          "name": "dispatched_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "received_by": {
+          "name": "received_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "cancelled_by": {
+          "name": "cancelled_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "reversed_by": {
+          "name": "reversed_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "dispatched_at": {
+          "name": "dispatched_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "cancelled_at": {
+          "name": "cancelled_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "reversed_at": {
+          "name": "reversed_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "transfers_source_status_created_idx": {
+          "name": "transfers_source_status_created_idx",
+          "columns": [
+            "source_base_id",
+            "status",
+            "created_at"
+          ],
+          "isUnique": false
+        },
+        "transfers_destination_status_created_idx": {
+          "name": "transfers_destination_status_created_idx",
+          "columns": [
+            "destination_base_id",
+            "status",
+            "created_at"
+          ],
+          "isUnique": false
+        },
+        "transfers_status_dispatched_idx": {
+          "name": "transfers_status_dispatched_idx",
+          "columns": [
+            "status",
+            "dispatched_at"
+          ],
+          "isUnique": false
+        },
+        "transfers_status_dispatch_date_idx": {
+          "name": "transfers_status_dispatch_date_idx",
+          "columns": [
+            "status",
+            "dispatch_date"
+          ],
+          "isUnique": false
+        },
+        "transfers_client_operation_uq": {
+          "name": "transfers_client_operation_uq",
+          "columns": [
+            "client_operation_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "transfers_source_base_id_bases_id_fk": {
+          "name": "transfers_source_base_id_bases_id_fk",
+          "tableFrom": "transfers",
+          "columnsFrom": [
+            "source_base_id"
+          ],
+          "tableTo": "bases",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "transfers_destination_base_id_bases_id_fk": {
+          "name": "transfers_destination_base_id_bases_id_fk",
+          "tableFrom": "transfers",
+          "columnsFrom": [
+            "destination_base_id"
+          ],
+          "tableTo": "bases",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "transfers_created_by_user_id_fk": {
+          "name": "transfers_created_by_user_id_fk",
+          "tableFrom": "transfers",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "tableTo": "user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "transfers_dispatched_by_user_id_fk": {
+          "name": "transfers_dispatched_by_user_id_fk",
+          "tableFrom": "transfers",
+          "columnsFrom": [
+            "dispatched_by"
+          ],
+          "tableTo": "user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "transfers_received_by_user_id_fk": {
+          "name": "transfers_received_by_user_id_fk",
+          "tableFrom": "transfers",
+          "columnsFrom": [
+            "received_by"
+          ],
+          "tableTo": "user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "transfers_cancelled_by_user_id_fk": {
+          "name": "transfers_cancelled_by_user_id_fk",
+          "tableFrom": "transfers",
+          "columnsFrom": [
+            "cancelled_by"
+          ],
+          "tableTo": "user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "transfers_reversed_by_user_id_fk": {
+          "name": "transfers_reversed_by_user_id_fk",
+          "tableFrom": "transfers",
+          "columnsFrom": [
+            "reversed_by"
+          ],
+          "tableTo": "user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_transfers_source_destination": {
+          "name": "ck_transfers_source_destination",
+          "value": "\"transfers\".\"source_base_id\" <> \"transfers\".\"destination_base_id\""
+        },
+        "ck_transfers_status": {
+          "name": "ck_transfers_status",
+          "value": "\"transfers\".\"status\" IN ('DRAFT', 'DISPATCHED', 'RECEIVED', 'CANCELLED', 'REVERSED')"
+        },
+        "ck_transfers_version": {
+          "name": "ck_transfers_version",
+          "value": "\"transfers\".\"version\" >= 1"
+        },
+        "ck_transfers_business_dates": {
+          "name": "ck_transfers_business_dates",
+          "value": "(\"transfers\".\"dispatch_date\" IS NULL\n          OR \"transfers\".\"dispatch_date\" GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')\n        AND (\"transfers\".\"receive_date\" IS NULL\n          OR \"transfers\".\"receive_date\" GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')"
+        },
+        "ck_transfers_receive_after_dispatch": {
+          "name": "ck_transfers_receive_after_dispatch",
+          "value": "\"transfers\".\"receive_date\" IS NULL\n        OR \"transfers\".\"dispatch_date\" IS NULL\n        OR \"transfers\".\"receive_date\" >= \"transfers\".\"dispatch_date\""
+        },
+        "ck_transfers_status_fields": {
+          "name": "ck_transfers_status_fields",
+          "value": "(\"transfers\".\"status\" = 'DRAFT'\n          AND \"transfers\".\"dispatch_date\" IS NULL AND \"transfers\".\"dispatched_by\" IS NULL AND \"transfers\".\"dispatched_at\" IS NULL\n          AND \"transfers\".\"receive_date\" IS NULL AND \"transfers\".\"received_by\" IS NULL AND \"transfers\".\"received_at\" IS NULL\n          AND \"transfers\".\"cancelled_by\" IS NULL AND \"transfers\".\"cancelled_at\" IS NULL\n          AND \"transfers\".\"reversed_by\" IS NULL AND \"transfers\".\"reversed_at\" IS NULL)\n        OR (\"transfers\".\"status\" = 'DISPATCHED'\n          AND \"transfers\".\"dispatch_date\" IS NOT NULL AND \"transfers\".\"dispatched_by\" IS NOT NULL AND \"transfers\".\"dispatched_at\" IS NOT NULL\n          AND \"transfers\".\"receive_date\" IS NULL AND \"transfers\".\"received_by\" IS NULL AND \"transfers\".\"received_at\" IS NULL\n          AND \"transfers\".\"cancelled_by\" IS NULL AND \"transfers\".\"cancelled_at\" IS NULL\n          AND \"transfers\".\"reversed_by\" IS NULL AND \"transfers\".\"reversed_at\" IS NULL)\n        OR (\"transfers\".\"status\" = 'RECEIVED'\n          AND \"transfers\".\"dispatch_date\" IS NOT NULL AND \"transfers\".\"dispatched_by\" IS NOT NULL AND \"transfers\".\"dispatched_at\" IS NOT NULL\n          AND \"transfers\".\"receive_date\" IS NOT NULL AND \"transfers\".\"received_by\" IS NOT NULL AND \"transfers\".\"received_at\" IS NOT NULL\n          AND \"transfers\".\"cancelled_by\" IS NULL AND \"transfers\".\"cancelled_at\" IS NULL\n          AND \"transfers\".\"reversed_by\" IS NULL AND \"transfers\".\"reversed_at\" IS NULL)\n        OR (\"transfers\".\"status\" = 'CANCELLED'\n          AND \"transfers\".\"dispatch_date\" IS NULL AND \"transfers\".\"dispatched_by\" IS NULL AND \"transfers\".\"dispatched_at\" IS NULL\n          AND \"transfers\".\"receive_date\" IS NULL AND \"transfers\".\"received_by\" IS NULL AND \"transfers\".\"received_at\" IS NULL\n          AND \"transfers\".\"cancelled_by\" IS NOT NULL AND \"transfers\".\"cancelled_at\" IS NOT NULL\n          AND \"transfers\".\"reversed_by\" IS NULL AND \"transfers\".\"reversed_at\" IS NULL)\n        OR (\"transfers\".\"status\" = 'REVERSED'\n          AND \"transfers\".\"dispatch_date\" IS NOT NULL AND \"transfers\".\"dispatched_by\" IS NOT NULL AND \"transfers\".\"dispatched_at\" IS NOT NULL\n          AND \"transfers\".\"receive_date\" IS NULL AND \"transfers\".\"received_by\" IS NULL AND \"transfers\".\"received_at\" IS NULL\n          AND \"transfers\".\"cancelled_by\" IS NULL AND \"transfers\".\"cancelled_at\" IS NULL\n          AND \"transfers\".\"reversed_by\" IS NOT NULL AND \"transfers\".\"reversed_at\" IS NOT NULL)"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  },
+  "internal": {
+    "indexes": {
+      "ux_equipment_types_name": {
+        "columns": {
+          "\"name\" COLLATE NOCASE": {
+            "isExpression": true
+          }
+        }
+      }
+    }
+  }
+}
