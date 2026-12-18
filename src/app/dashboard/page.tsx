@@ -10,6 +10,8 @@ import {
 } from "@/components/ui/card";
 import { getSession } from "@/server/session";
 
+export const dynamic = "force-dynamic";
+
 export default async function DashboardPage() {
   const session = await getSession();
   if (!session) {
