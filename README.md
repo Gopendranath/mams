@@ -2,6 +2,10 @@
 
 Military Asset Management System: a Next.js (App Router) application for auditable, multi-base inventory and logistics, backed by SQLite and Better Auth.
 
+**Live demo:** https://mams-demo-gopendranath.netlify.app - sign in with a demo account below (password `DevPassword!2026`).
+
+> The demo runs on Netlify with an ephemeral SQLite copy: documents and sessions created there live only as long as the server instance. The seeded dataset is restored on every deploy.
+
 ## Requirements
 
 - Node.js 26 (LTS)
