@@ -60,17 +60,19 @@ export function NetMovementTable({
   return (
     <DataTableShell
       emptyState={
-        <EmptyState
-          headingLevel={3}
-          icon={Inbox}
-          title="No purchases or transfers in this period"
-          description={`Nothing was purchased or transferred between ${period.from} and ${period.to}. Expenditures and adjustments are not part of net movement; the ledger shows them. Widen the dates or clear the filters to see earlier activity.`}
-          action={
-            <Button asChild variant="outline">
-              <Link href="/dashboard">Reset to this month</Link>
-            </Button>
-          }
-        />
+        rows.length === 0 ? (
+          <EmptyState
+            headingLevel={3}
+            icon={Inbox}
+            title="No purchases or transfers in this period"
+            description={`Nothing was purchased or transferred between ${period.from} and ${period.to}. Expenditures and adjustments are not part of net movement; the ledger shows them. Widen the dates or clear the filters to see earlier activity.`}
+            action={
+              <Button asChild variant="outline">
+                <Link href="/dashboard">Reset to this month</Link>
+              </Button>
+            }
+          />
+        ) : undefined
       }
     >
       <Table containerLabel="Net movement by equipment type">

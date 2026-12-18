@@ -243,6 +243,8 @@ export function createEquipmentTypeService(
     },
 
     list(query) {
+      // The schema accepts both raw query strings and normalized booleans,
+      // so it is safe to validate again at the service boundary.
       const parsed = equipmentTypeListQuerySchema.parse(query);
       const filter = {
         isActive: parsed.isActive,

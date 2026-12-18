@@ -37,9 +37,11 @@ export const baseIdParamsSchema = z.strictObject({ id: idSchema });
 export const baseListQuerySchema = z.strictObject({
   ...pageQuerySchema.shape,
   q: z.string().trim().min(1).max(100).optional(),
+  // Accepts the raw query string and the already-normalized boolean, so the
+  // page and the service can both parse the same input safely.
   isActive: z
-    .enum(["true", "false"])
-    .transform((value) => value === "true")
+    .union([z.enum(["true", "false"]), z.boolean()])
+    .transform((value) => value === true || value === "true")
     .optional(),
   sortBy: z.enum(["name", "code", "createdAt"]).default("name"),
   sortDir: z.enum(["asc", "desc"]).default("asc"),

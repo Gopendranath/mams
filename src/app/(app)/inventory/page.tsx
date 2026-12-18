@@ -231,52 +231,54 @@ export default async function InventoryPage({
             />
           }
           emptyState={
-            beyondEnd ? (
-              <EmptyState
-                headingLevel={3}
-                icon={PackageSearch}
-                title="This page is past the last balance"
-                description="The list changed or the page number is too high."
-                action={
-                  <Button asChild variant="outline">
-                    <Link
-                      href={withQuery("/inventory", {
-                        ...paginationParams,
-                        page: 1,
-                      })}
-                    >
-                      Back to first page
-                    </Link>
-                  </Button>
-                }
-              />
-            ) : (
-              <EmptyState
-                headingLevel={3}
-                icon={Inbox}
-                title={
-                  filtersActive
-                    ? "No balances match these filters"
-                    : "No stock recorded yet"
-                }
-                description={
-                  filtersActive
-                    ? "Try another base or equipment type, or include zero balances."
-                    : "Balances appear after the first purchase, transfer, assignment or adjustment."
-                }
-                action={
-                  filtersActive ? (
+            rows.length === 0 ? (
+              beyondEnd ? (
+                <EmptyState
+                  headingLevel={3}
+                  icon={PackageSearch}
+                  title="This page is past the last balance"
+                  description="The list changed or the page number is too high."
+                  action={
                     <Button asChild variant="outline">
-                      <Link href="/inventory">Clear filters</Link>
+                      <Link
+                        href={withQuery("/inventory", {
+                          ...paginationParams,
+                          page: 1,
+                        })}
+                      >
+                        Back to first page
+                      </Link>
                     </Button>
-                  ) : (
-                    <Button asChild variant="outline">
-                      <Link href="/purchases">Record purchase</Link>
-                    </Button>
-                  )
-                }
-              />
-            )
+                  }
+                />
+              ) : (
+                <EmptyState
+                  headingLevel={3}
+                  icon={Inbox}
+                  title={
+                    filtersActive
+                      ? "No balances match these filters"
+                      : "No stock recorded yet"
+                  }
+                  description={
+                    filtersActive
+                      ? "Try another base or equipment type, or include zero balances."
+                      : "Balances appear after the first purchase, transfer, assignment or adjustment."
+                  }
+                  action={
+                    filtersActive ? (
+                      <Button asChild variant="outline">
+                        <Link href="/inventory">Clear filters</Link>
+                      </Button>
+                    ) : (
+                      <Button asChild variant="outline">
+                        <Link href="/purchases">Record purchase</Link>
+                      </Button>
+                    )
+                  }
+                />
+              )
+            ) : undefined
           }
         >
           <Table containerLabel="Inventory balances">

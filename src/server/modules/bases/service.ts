@@ -209,6 +209,8 @@ export function createBaseService(deps: BaseServiceDeps): BaseService {
 
     list(ctx, query) {
       requirePermission(ctx, "base:read");
+      // The schema accepts both raw query strings and normalized booleans,
+      // so it is safe to validate again at the service boundary.
       const parsed = baseListQuerySchema.parse(query);
       const filter = {
         isActive: parsed.isActive,

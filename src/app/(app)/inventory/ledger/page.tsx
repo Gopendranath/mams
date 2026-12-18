@@ -235,52 +235,54 @@ export default async function InventoryLedgerPage({
             />
           }
           emptyState={
-            beyondEnd ? (
-              <EmptyState
-                headingLevel={3}
-                icon={ScrollText}
-                title="This page is past the last movement"
-                description="The list changed or the page number is too high."
-                action={
-                  <Button asChild variant="outline">
-                    <Link
-                      href={withQuery("/inventory/ledger", {
-                        ...paginationParams,
-                        page: 1,
-                      })}
-                    >
-                      Back to first page
-                    </Link>
-                  </Button>
-                }
-              />
-            ) : (
-              <EmptyState
-                headingLevel={3}
-                icon={Inbox}
-                title={
-                  filtersActive
-                    ? "No movements match these filters"
-                    : "No movements recorded yet"
-                }
-                description={
-                  filtersActive
-                    ? "Try a wider date range, another base or another movement kind."
-                    : "Purchases, transfers, expenditures and adjustments appear here as they are posted."
-                }
-                action={
-                  filtersActive ? (
+            rows.length === 0 ? (
+              beyondEnd ? (
+                <EmptyState
+                  headingLevel={3}
+                  icon={ScrollText}
+                  title="This page is past the last movement"
+                  description="The list changed or the page number is too high."
+                  action={
                     <Button asChild variant="outline">
-                      <Link href="/inventory/ledger">Clear filters</Link>
+                      <Link
+                        href={withQuery("/inventory/ledger", {
+                          ...paginationParams,
+                          page: 1,
+                        })}
+                      >
+                        Back to first page
+                      </Link>
                     </Button>
-                  ) : (
-                    <Button asChild variant="outline">
-                      <Link href="/purchases">Record purchase</Link>
-                    </Button>
-                  )
-                }
-              />
-            )
+                  }
+                />
+              ) : (
+                <EmptyState
+                  headingLevel={3}
+                  icon={Inbox}
+                  title={
+                    filtersActive
+                      ? "No movements match these filters"
+                      : "No movements recorded yet"
+                  }
+                  description={
+                    filtersActive
+                      ? "Try a wider date range, another base or another movement kind."
+                      : "Purchases, transfers, expenditures and adjustments appear here as they are posted."
+                  }
+                  action={
+                    filtersActive ? (
+                      <Button asChild variant="outline">
+                        <Link href="/inventory/ledger">Clear filters</Link>
+                      </Button>
+                    ) : (
+                      <Button asChild variant="outline">
+                        <Link href="/purchases">Record purchase</Link>
+                      </Button>
+                    )
+                  }
+                />
+              )
+            ) : undefined
           }
         >
           <Table containerLabel="Stock movement ledger">
