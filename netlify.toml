@@ -1,5 +1,7 @@
 [build]
-  command = "pnpm build"
+  # The postinstall also prepares the database, but the build step must not
+  # depend on install lifecycle scripts having run.
+  command = "node scripts/prepare-deploy-db.mjs && pnpm build"
   publish = ".next"
 
 [build.environment]
