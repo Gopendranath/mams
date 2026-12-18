@@ -9,9 +9,6 @@ import * as schema from "@/server/db/schema";
 
 const env = getEnv();
 
-/** Compare-and-swap retries before a counter write degrades to best effort. */
-const INCREMENT_ATTEMPTS = 8;
-
 /** Matches Better Auth's own revoked-session marker TTL (at least one day). */
 const REVOKED_SESSION_MARKER_TTL_SECONDS = 24 * 60 * 60;
 
@@ -42,10 +39,10 @@ function isExpired(metadata: BlobMetadata, now: number): boolean {
  * - Blobs has no TTL. Expiry is kept in blob metadata and enforced on read;
  *   expired entries are deleted lazily. Set/get still receive the TTL that
  *   Better Auth passes and derive the absolute expiry from it.
- * - Blobs has no atomic increment or get-and-delete. `increment` retries a
- *   conditional-write compare-and-swap (last attempt is best effort, so a lost
- *   count can only weaken rate limiting). `getAndDelete` is read-then-delete,
- *   which leaves a tiny double-consume window for verification tokens.
+ * - Blobs has no atomic increment or get-and-delete. `increment` is a plain
+ *   read-modify-write (concurrent calls can undercount, which only makes rate
+ *   limiting more lenient); `getAndDelete` is read-then-delete, which leaves a
+ *   tiny double-consume window for verification tokens.
  * - Strong consistency is required: eventual reads of a just-revoked session
  *   could keep it valid for up to 60 seconds.
  */
@@ -79,41 +76,20 @@ function netlifyBlobSecondaryStorage() {
       if (!Number.isFinite(ttl) || ttl <= 0) {
         throw new TypeError("Secondary storage TTL must be a positive number");
       }
-      for (let attempt = 0; ; attempt += 1) {
-        const entry = await blobs().getWithMetadata(key);
-        const now = Date.now();
-        const active =
-          entry !== null && !isExpired(entry.metadata, now) ? entry : null;
-        const current = active ? Number(active.data) : 0;
-        const next = (Number.isFinite(current) ? current : 0) + 1;
-        // Keep the window's original expiry while it is live: like Redis
-        // EXPIRE NX, increments must not extend the window.
-        const metadata =
-          active && expiresAt(active.metadata) !== undefined
-            ? active.metadata
-            : { expiresAt: now + ttl * 1000 };
-
-        if (attempt >= INCREMENT_ATTEMPTS) {
-          await blobs().set(key, String(next), { metadata });
-          return next;
-        }
-        if (entry === null) {
-          const created = await blobs().set(key, String(next), {
-            onlyIfNew: true,
-            metadata,
-          });
-          if (created.modified) return next;
-        } else if (entry.etag) {
-          const updated = await blobs().set(key, String(next), {
-            onlyIfMatch: entry.etag,
-            metadata,
-          });
-          if (updated.modified) return next;
-        } else {
-          await blobs().set(key, String(next), { metadata });
-          return next;
-        }
-      }
+      const entry = await blobs().getWithMetadata(key);
+      const now = Date.now();
+      const active =
+        entry !== null && !isExpired(entry.metadata, now) ? entry : null;
+      const current = active ? Number(active.data) : 0;
+      const next = (Number.isFinite(current) ? current : 0) + 1;
+      // Keep the window's original expiry while it is live: increments must
+      // not extend the window (Redis EXPIRE NX semantics).
+      const metadata =
+        active && expiresAt(active.metadata) !== undefined
+          ? active.metadata
+          : { expiresAt: now + ttl * 1000 };
+      await blobs().set(key, String(next), { metadata });
+      return next;
     },
     async set(key: string, value: string, ttl?: number): Promise<void> {
       await blobs().set(
