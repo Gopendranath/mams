@@ -1,0 +1,202 @@
+"use client";
+
+import { RotateCcw } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, useTransition } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+import { selectClassName } from "./form-field";
+
+export type FilterOption = { value: string; label: string };
+
+export type FilterControl =
+  | { kind: "text"; name: string; label: string; placeholder?: string }
+  | {
+      kind: "select";
+      name: string;
+      label: string;
+      allLabel: string;
+      options: readonly FilterOption[];
+    }
+  | { kind: "date"; name: string; label: string };
+
+type FilterValues = Record<string, string | undefined>;
+
+type FilterBarProps = {
+  basePath: string;
+  values: FilterValues;
+  controls: readonly FilterControl[];
+  className?: string;
+};
+
+type TextFilterProps = {
+  name: string;
+  label: string;
+  placeholder?: string;
+  value: string;
+  onCommit: (value: string) => void;
+};
+
+function TextFilter({
+  name,
+  label,
+  placeholder,
+  value,
+  onCommit,
+}: TextFilterProps) {
+  const id = `filter-${name}`;
+  const [local, setLocal] = useState(value);
+
+  useEffect(() => {
+    setLocal(value);
+  }, [value]);
+
+  useEffect(() => {
+    if (local === value) return;
+    const timer = setTimeout(() => onCommit(local), 300);
+    return () => clearTimeout(timer);
+  }, [local, value, onCommit]);
+
+  return (
+    <div className="min-w-44 space-y-1">
+      <label
+        htmlFor={id}
+        className="block text-label font-semibold uppercase text-ink-muted"
+      >
+        {label}
+      </label>
+      <Input
+        id={id}
+        value={local}
+        placeholder={placeholder}
+        onChange={(event) => setLocal(event.target.value)}
+        className="h-8"
+      />
+    </div>
+  );
+}
+
+/**
+ * URL-driven list filters: every change resets pagination and replaces the
+ * current history entry, so back returns to the previous screen, not through
+ * every keystroke. The server page owns parsing and defaults.
+ */
+export function FilterBar({
+  basePath,
+  values,
+  controls,
+  className,
+}: FilterBarProps) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+
+  function navigate(changes: Record<string, string>) {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(values)) {
+      if (!value || key === "page" || key in changes) continue;
+      params.set(key, value);
+    }
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) params.set(key, value);
+    }
+    const query = params.toString();
+    startTransition(() => {
+      router.replace(query ? `${basePath}?${query}` : basePath);
+    });
+  }
+
+  const hasActiveFilter = controls.some((control) =>
+    Boolean(values[control.name]),
+  );
+
+  return (
+    <div className={cn("flex flex-wrap items-end gap-3", className)}>
+      {controls.map((control) => {
+        const value = values[control.name] ?? "";
+        const id = `filter-${control.name}`;
+
+        if (control.kind === "text") {
+          return (
+            <TextFilter
+              key={control.name}
+              name={control.name}
+              label={control.label}
+              placeholder={control.placeholder}
+              value={value}
+              onCommit={(next) => navigate({ [control.name]: next })}
+            />
+          );
+        }
+
+        if (control.kind === "date") {
+          return (
+            <div key={control.name} className="space-y-1">
+              <label
+                htmlFor={id}
+                className="block text-label font-semibold uppercase text-ink-muted"
+              >
+                {control.label}
+              </label>
+              <Input
+                id={id}
+                type="date"
+                value={value}
+                onChange={(event) =>
+                  navigate({ [control.name]: event.target.value })
+                }
+                className="h-8 w-36"
+              />
+            </div>
+          );
+        }
+
+        return (
+          <div key={control.name} className="min-w-36 space-y-1">
+            <label
+              htmlFor={id}
+              className="block text-label font-semibold uppercase text-ink-muted"
+            >
+              {control.label}
+            </label>
+            <select
+              id={id}
+              value={value}
+              onChange={(event) =>
+                navigate({ [control.name]: event.target.value })
+              }
+              className={cn(selectClassName, "h-8")}
+            >
+              <option value="">{control.allLabel}</option>
+              {control.options.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        );
+      })}
+
+      {hasActiveFilter ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => startTransition(() => router.replace(basePath))}
+        >
+          <RotateCcw aria-hidden="true" />
+          Reset
+        </Button>
+      ) : null}
+
+      <span
+        role="status"
+        aria-live="polite"
+        className="pb-1 text-xs text-ink-muted"
+      >
+        {isPending ? "Updating…" : ""}
+      </span>
+    </div>
+  );
+}
