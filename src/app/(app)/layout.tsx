@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { AppSidebar } from "@/components/shell/app-sidebar";
 import { AppTopBar } from "@/components/shell/app-top-bar";
-import { getSession } from "@/server/session";
+import { requirePageAuth } from "@/server/session";
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -17,10 +16,7 @@ export const dynamic = "force-dynamic";
  * only; /api/v1 handlers remain the authorization boundary (HLD 6.5).
  */
 export default async function AppLayout({ children }: { children: ReactNode }) {
-  const session = await getSession();
-  if (!session) redirect("/sign-in");
-
-  const { name, email, role } = session.user;
+  const { user } = await requirePageAuth();
 
   return (
     <div className="min-h-svh bg-background">
@@ -30,7 +26,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       >
         Skip to content
       </a>
-      <AppTopBar user={{ name, email, role }} />
+      <AppTopBar
+        user={{ name: user.name, email: user.email, role: user.role }}
+      />
       <div className="flex">
         <AppSidebar />
         <main
