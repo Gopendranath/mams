@@ -8,6 +8,15 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   describeError,
   errorDetailLines,
   fieldErrorsFrom,
@@ -16,7 +25,6 @@ import {
 import { Field } from "./field";
 import { FormAlert } from "./form-alert";
 import { formatBusinessDate, formatQuantity } from "./format";
-import { NativeSelect } from "./native-select";
 import { Textarea } from "./textarea";
 import type {
   AssignmentSourceItem,
@@ -532,18 +540,23 @@ export function ExpenditureForm({
             error={errors.baseId}
           >
             {(field) => (
-              <NativeSelect
-                {...field}
-                value={baseId}
-                onChange={(event) => changeBase(event.target.value)}
-              >
-                <option value="">Choose a base</option>
-                {bases.map((base) => (
-                  <option key={base.id} value={base.id}>
-                    {base.name} ({base.code})
-                  </option>
-                ))}
-              </NativeSelect>
+              <Select value={baseId} onValueChange={changeBase}>
+                <SelectTrigger
+                  id={field.id}
+                  aria-invalid={field["aria-invalid"]}
+                  aria-describedby={field["aria-describedby"]}
+                  className="h-11 w-full md:h-9"
+                >
+                  <SelectValue placeholder="Choose a base" />
+                </SelectTrigger>
+                <SelectContent>
+                  {bases.map((base) => (
+                    <SelectItem key={base.id} value={base.id}>
+                      {base.name} ({base.code})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             )}
           </Field>
           <Field
@@ -679,32 +692,41 @@ export function ExpenditureForm({
                       error={sourceError}
                     >
                       {(field) => (
-                        <NativeSelect
-                          {...field}
+                        <Select
                           value={line.assignmentItemId}
-                          onChange={(event) =>
-                            selectSource(line.uid, event.target.value)
+                          onValueChange={(value) =>
+                            selectSource(line.uid, value)
                           }
                           disabled={!baseId || sources.status === "loading"}
                         >
-                          <option value="">Available stock</option>
-                          {groupedSources.map((group) => (
-                            <optgroup key={group.id} label={group.label}>
-                              {group.items.map((item) => (
-                                <option
-                                  key={item.assignmentItemId}
-                                  value={item.assignmentItemId}
-                                >
-                                  {equipmentName(item.equipmentTypeId)}
-                                  {item.assetId
-                                    ? ` · ${item.assetId.slice(0, 8)}…`
-                                    : ""}{" "}
-                                  · {item.outstandingQty} outstanding
-                                </option>
-                              ))}
-                            </optgroup>
-                          ))}
-                        </NativeSelect>
+                          <SelectTrigger
+                            id={field.id}
+                            aria-invalid={field["aria-invalid"]}
+                            aria-describedby={field["aria-describedby"]}
+                            className="h-11 w-full md:h-9"
+                          >
+                            <SelectValue placeholder="Available stock" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {groupedSources.map((group) => (
+                              <SelectGroup key={group.id}>
+                                <SelectLabel>{group.label}</SelectLabel>
+                                {group.items.map((item) => (
+                                  <SelectItem
+                                    key={item.assignmentItemId}
+                                    value={item.assignmentItemId}
+                                  >
+                                    {equipmentName(item.equipmentTypeId)}
+                                    {item.assetId
+                                      ? ` · ${item.assetId.slice(0, 8)}…`
+                                      : ""}{" "}
+                                    · {item.outstandingQty} outstanding
+                                  </SelectItem>
+                                ))}
+                              </SelectGroup>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       )}
                     </Field>
 
@@ -715,16 +737,13 @@ export function ExpenditureForm({
                       error={equipmentError}
                     >
                       {(field) => (
-                        <NativeSelect
-                          {...field}
+                        <Select
                           value={line.equipmentTypeId}
                           disabled={Boolean(line.assignmentItemId)}
-                          onChange={(event) => {
-                            const nextType = equipmentById.get(
-                              event.target.value,
-                            );
+                          onValueChange={(value) => {
+                            const nextType = equipmentById.get(value);
                             updateLine(line.uid, {
-                              equipmentTypeId: event.target.value,
+                              equipmentTypeId: value,
                               quantity:
                                 nextType?.trackingMode === "SERIALIZED"
                                   ? "1"
@@ -734,17 +753,26 @@ export function ExpenditureForm({
                             clearErrors(`items.${index}.`);
                           }}
                         >
-                          <option value="">Choose equipment</option>
-                          {equipment.map((option) => (
-                            <option key={option.id} value={option.id}>
-                              {option.name} (
-                              {option.trackingMode === "SERIALIZED"
-                                ? "serialized"
-                                : option.unitOfMeasure}
-                              )
-                            </option>
-                          ))}
-                        </NativeSelect>
+                          <SelectTrigger
+                            id={field.id}
+                            aria-invalid={field["aria-invalid"]}
+                            aria-describedby={field["aria-describedby"]}
+                            className="h-11 w-full md:h-9"
+                          >
+                            <SelectValue placeholder="Choose equipment" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {equipment.map((option) => (
+                              <SelectItem key={option.id} value={option.id}>
+                                {option.name} (
+                                {option.trackingMode === "SERIALIZED"
+                                  ? "serialized"
+                                  : option.unitOfMeasure}
+                                )
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       )}
                     </Field>
 

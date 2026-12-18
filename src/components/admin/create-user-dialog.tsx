@@ -17,6 +17,13 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { roleLabel, type Role } from "@/lib/roles";
 import { BaseGrantList } from "./base-grant-list";
 import { useBaseOptions } from "./base-options-provider";
@@ -34,7 +41,7 @@ import {
   roleValues,
   toFieldErrors,
 } from "./form-schemas";
-import { FormField, selectClassName } from "./form-field";
+import { FormField } from "./form-field";
 import type { FieldErrors } from "./types";
 
 /** Admin-only account provisioning (LLD 02 §5.4, §7). */
@@ -248,18 +255,21 @@ export function CreateUserDialog() {
             label="Role"
             hint="One role per user; base scope narrows it."
           >
-            <select
-              id={ids.role}
+            <Select
               value={role}
-              onChange={(event) => setRole(event.target.value as Role)}
-              className={selectClassName}
+              onValueChange={(value) => setRole(value as Role)}
             >
-              {roleValues.map((value) => (
-                <option key={value} value={value}>
-                  {roleLabel(value)}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id={ids.role} className="h-9 w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {roleValues.map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {roleLabel(value)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </FormField>
 
           <BaseGrantList

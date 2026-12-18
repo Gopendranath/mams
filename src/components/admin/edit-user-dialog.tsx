@@ -17,6 +17,13 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { roleLabel, type Role } from "@/lib/roles";
 import {
   ApiRequestError,
@@ -31,7 +38,7 @@ import {
   roleValues,
   toFieldErrors,
 } from "./form-schemas";
-import { FormField, selectClassName } from "./form-field";
+import { FormField } from "./form-field";
 import type { FieldErrors, UserView } from "./types";
 
 type EditUserDialogProps = {
@@ -171,19 +178,22 @@ export function EditUserDialog({ user, currentUserId }: EditUserDialogProps) {
                 : "One role per user; base scope narrows it."
             }
           >
-            <select
-              id={ids.role}
+            <Select
               value={role}
+              onValueChange={(value) => setRole(value as Role)}
               disabled={isSelf}
-              onChange={(event) => setRole(event.target.value as Role)}
-              className={selectClassName}
             >
-              {roleValues.map((value) => (
-                <option key={value} value={value}>
-                  {roleLabel(value)}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id={ids.role} className="h-9 w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {roleValues.map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {roleLabel(value)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </FormField>
 
           <div className="flex items-start gap-2.5 rounded-md border border-line px-3 py-2.5">

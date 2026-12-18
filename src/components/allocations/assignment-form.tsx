@@ -9,6 +9,13 @@ import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   describeError,
   errorDetailLines,
   fieldErrorsFrom,
@@ -17,7 +24,6 @@ import {
 import { Field } from "./field";
 import { FormAlert } from "./form-alert";
 import { formatQuantity } from "./format";
-import { NativeSelect } from "./native-select";
 import { Textarea } from "./textarea";
 import type { BaseOption, EquipmentOption } from "./types";
 import { useBalances } from "./use-balances";
@@ -458,21 +464,29 @@ export function AssignmentForm({
             error={errors.baseId}
           >
             {(field) => (
-              <NativeSelect
-                {...field}
+              <Select
                 value={baseId}
-                onChange={(event) => {
-                  setBaseId(event.target.value);
+                onValueChange={(value) => {
+                  setBaseId(value);
                   clearErrors("baseId");
                 }}
               >
-                <option value="">Choose a base</option>
-                {bases.map((base) => (
-                  <option key={base.id} value={base.id}>
-                    {base.name} ({base.code})
-                  </option>
-                ))}
-              </NativeSelect>
+                <SelectTrigger
+                  id={field.id}
+                  aria-invalid={field["aria-invalid"]}
+                  aria-describedby={field["aria-describedby"]}
+                  className="h-11 w-full md:h-9"
+                >
+                  <SelectValue placeholder="Choose a base" />
+                </SelectTrigger>
+                <SelectContent>
+                  {bases.map((base) => (
+                    <SelectItem key={base.id} value={base.id}>
+                      {base.name} ({base.code})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             )}
           </Field>
           <Field
@@ -577,29 +591,37 @@ export function AssignmentForm({
                       error={equipmentError}
                     >
                       {(field) => (
-                        <NativeSelect
-                          {...field}
+                        <Select
                           value={line.equipmentTypeId}
-                          onChange={(event) => {
+                          onValueChange={(value) => {
                             updateLine(line.uid, {
-                              equipmentTypeId: event.target.value,
+                              equipmentTypeId: value,
                               quantity: "",
                               assetIdsText: "",
                             });
                             clearErrors(`items.${index}.`);
                           }}
                         >
-                          <option value="">Choose equipment</option>
-                          {equipment.map((option) => (
-                            <option key={option.id} value={option.id}>
-                              {option.name} (
-                              {option.trackingMode === "SERIALIZED"
-                                ? "serialized"
-                                : option.unitOfMeasure}
-                              )
-                            </option>
-                          ))}
-                        </NativeSelect>
+                          <SelectTrigger
+                            id={field.id}
+                            aria-invalid={field["aria-invalid"]}
+                            aria-describedby={field["aria-describedby"]}
+                            className="h-11 w-full md:h-9"
+                          >
+                            <SelectValue placeholder="Choose equipment" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {equipment.map((option) => (
+                              <SelectItem key={option.id} value={option.id}>
+                                {option.name} (
+                                {option.trackingMode === "SERIALIZED"
+                                  ? "serialized"
+                                  : option.unitOfMeasure}
+                                )
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       )}
                     </Field>
 

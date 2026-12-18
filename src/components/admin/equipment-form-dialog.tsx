@@ -18,6 +18,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   ApiRequestError,
   conflictField,
   errorMessage,
@@ -32,7 +39,8 @@ import {
   toFieldErrors,
   trackingModeValues,
 } from "./form-schemas";
-import { FormField, selectClassName } from "./form-field";
+import { FormField } from "./form-field";
+import { SuggestionCombobox } from "./suggestion-combobox";
 import type {
   EquipmentCategoryValue,
   EquipmentView,
@@ -74,7 +82,6 @@ export function EquipmentFormDialog({ equipment }: EquipmentFormDialogProps) {
   const router = useRouter();
   const uid = useId();
   const isEdit = equipment !== undefined;
-  const uomListId = `${uid}-uom-suggestions`;
   const ids = {
     name: `${uid}-name`,
     category: `${uid}-category`,
@@ -277,20 +284,23 @@ export function EquipmentFormDialog({ equipment }: EquipmentFormDialogProps) {
 
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField id={ids.category} label="Category">
-              <select
-                id={ids.category}
+              <Select
                 value={category}
-                onChange={(event) =>
-                  setCategory(event.target.value as EquipmentCategoryValue)
+                onValueChange={(value) =>
+                  setCategory(value as EquipmentCategoryValue)
                 }
-                className={selectClassName}
               >
-                {categoryValues.map((value) => (
-                  <option key={value} value={value}>
-                    {CATEGORY_LABELS[value]}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger id={ids.category} className="h-9 w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {categoryValues.map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {CATEGORY_LABELS[value]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </FormField>
 
             <FormField
@@ -302,21 +312,24 @@ export function EquipmentFormDialog({ equipment }: EquipmentFormDialogProps) {
                   : "Quantity counts units; serialized tracks each asset."
               }
             >
-              <select
-                id={ids.tracking}
+              <Select
                 value={trackingMode}
-                disabled={isEdit}
-                onChange={(event) =>
-                  setTrackingMode(event.target.value as TrackingModeValue)
+                onValueChange={(value) =>
+                  setTrackingMode(value as TrackingModeValue)
                 }
-                className={selectClassName}
+                disabled={isEdit}
               >
-                {trackingModeValues.map((value) => (
-                  <option key={value} value={value}>
-                    {TRACKING_LABELS[value]}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger id={ids.tracking} className="h-9 w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {trackingModeValues.map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {TRACKING_LABELS[value]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </FormField>
           </div>
 
@@ -327,24 +340,19 @@ export function EquipmentFormDialog({ equipment }: EquipmentFormDialogProps) {
             hint="An uppercase token such as UNIT, ROUND, MAGAZINE, KG or L."
             error={errors.unitOfMeasure}
           >
-            <Input
+            <SuggestionCombobox
               id={ids.uom}
               value={unitOfMeasure}
-              onChange={(event) => setUnitOfMeasure(event.target.value)}
-              list={uomListId}
+              suggestions={UOM_SUGGESTIONS}
+              onChange={setUnitOfMeasure}
               autoComplete="off"
               spellCheck={false}
               className="font-mono uppercase"
-              aria-invalid={Boolean(errors.unitOfMeasure)}
+              aria-invalid={errors.unitOfMeasure ? true : undefined}
               aria-describedby={
                 errors.unitOfMeasure ? `${ids.uom}-error` : `${ids.uom}-hint`
               }
             />
-            <datalist id={uomListId}>
-              {UOM_SUGGESTIONS.map((suggestion) => (
-                <option key={suggestion} value={suggestion} />
-              ))}
-            </datalist>
           </FormField>
 
           {isEdit ? (

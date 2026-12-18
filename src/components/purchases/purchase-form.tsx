@@ -7,7 +7,14 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Field, controlClasses } from "./field";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Field } from "./field";
 import { PurchaseLineEditor } from "./purchase-line-editor";
 import {
   MAX_LINES,
@@ -382,25 +389,33 @@ export function PurchaseForm({
             error={shownIssues[controlIds.base]}
           >
             {(control) => (
-              <select
-                {...control}
+              <Select
                 value={baseId}
-                onChange={(event) => {
-                  setBaseId(event.target.value);
+                onValueChange={(value) => {
+                  setBaseId(value);
                   clearServerIssue(controlIds.base);
                 }}
-                onBlur={() => markTouched(controlIds.base)}
-                className={controlClasses}
+                onOpenChange={(open) => {
+                  if (!open) markTouched(controlIds.base);
+                }}
+                required={control.required}
               >
-                <option value="" disabled>
-                  Select a base
-                </option>
-                {bases.map((base) => (
-                  <option key={base.id} value={base.id}>
-                    {base.code} · {base.name}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger
+                  id={control.id}
+                  aria-invalid={control["aria-invalid"]}
+                  aria-describedby={control["aria-describedby"]}
+                  className="h-11 w-full md:h-9"
+                >
+                  <SelectValue placeholder="Select a base" />
+                </SelectTrigger>
+                <SelectContent>
+                  {bases.map((base) => (
+                    <SelectItem key={base.id} value={base.id}>
+                      {base.code} · {base.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             )}
           </Field>
           <Field

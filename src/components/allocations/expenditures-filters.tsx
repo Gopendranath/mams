@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { ExpenditureFilters } from "./filters";
 import { FilterField } from "./filter-field";
-import { NativeSelect } from "./native-select";
+import { FilterSelect } from "./filter-select";
 import type { BaseOption, EquipmentOption } from "./types";
 
 type ExpendituresFiltersProps = {
@@ -45,32 +45,28 @@ export function ExpendituresFilters({
               />
             </FilterField>
             <FilterField id="expenditure-filter-base" label="Base">
-              <NativeSelect
+              <FilterSelect
                 id="expenditure-filter-base"
                 name="baseId"
                 defaultValue={values.baseId}
-              >
-                <option value="">All bases</option>
-                {bases.map((base) => (
-                  <option key={base.id} value={base.id}>
-                    {base.name} ({base.code})
-                  </option>
-                ))}
-              </NativeSelect>
+                allLabel="All bases"
+                options={bases.map((base) => ({
+                  value: base.id,
+                  label: `${base.name} (${base.code})`,
+                }))}
+              />
             </FilterField>
             <FilterField id="expenditure-filter-equipment" label="Equipment">
-              <NativeSelect
+              <FilterSelect
                 id="expenditure-filter-equipment"
                 name="equipmentTypeId"
                 defaultValue={values.equipmentTypeId}
-              >
-                <option value="">All equipment</option>
-                {equipment.map((type) => (
-                  <option key={type.id} value={type.id}>
-                    {type.name}
-                  </option>
-                ))}
-              </NativeSelect>
+                allLabel="All equipment"
+                options={equipment.map((type) => ({
+                  value: type.id,
+                  label: type.name,
+                }))}
+              />
             </FilterField>
             <FilterField id="expenditure-filter-from" label="From">
               <Input

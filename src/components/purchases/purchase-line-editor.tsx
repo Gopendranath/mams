@@ -3,6 +3,13 @@
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { Field, controlClasses } from "./field";
 import {
@@ -95,28 +102,37 @@ export function PurchaseLineEditor({
           error={issues.type}
         >
           {(control) => (
-            <select
-              {...control}
+            <Select
               value={line.equipmentTypeId}
-              onChange={(event) =>
+              onValueChange={(value) =>
                 onChange({
-                  equipmentTypeId: event.target.value,
+                  equipmentTypeId: value,
                   quantity: "",
                   serials: "",
                 })
               }
-              onBlur={() => onTouched("type")}
-              className={controlClasses}
+              onOpenChange={(open) => {
+                if (!open) onTouched("type");
+              }}
+              disabled={disabled}
+              required={control.required}
             >
-              <option value="" disabled>
-                Select equipment
-              </option>
-              {options.map((type) => (
-                <option key={type.id} value={type.id}>
-                  {type.name}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger
+                id={control.id}
+                aria-invalid={control["aria-invalid"]}
+                aria-describedby={control["aria-describedby"]}
+                className="h-11 w-full md:h-9"
+              >
+                <SelectValue placeholder="Select equipment" />
+              </SelectTrigger>
+              <SelectContent>
+                {options.map((type) => (
+                  <SelectItem key={type.id} value={type.id}>
+                    {type.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           )}
         </Field>
 

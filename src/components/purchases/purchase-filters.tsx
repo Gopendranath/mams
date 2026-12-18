@@ -7,6 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Sheet,
   SheetContent,
   SheetDescription,
@@ -15,8 +22,9 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { cn } from "@/lib/utils";
-import { controlClasses } from "./field";
+
+/** Radix Select reserves the empty string, so "All" is a sentinel mapped back. */
+const ALL_VALUE = "all";
 
 export interface FilterOption {
   id: string;
@@ -126,37 +134,53 @@ export function PurchaseFilters({
           <Label htmlFor={`${prefix}-base`} className={LABEL_CLASSES}>
             Base
           </Label>
-          <select
-            id={`${prefix}-base`}
-            value={values.baseId}
-            onChange={(event) => set("baseId", event.target.value)}
-            className={cn(controlClasses, "md:w-48")}
+          <Select
+            value={values.baseId || ALL_VALUE}
+            onValueChange={(value) =>
+              set("baseId", value === ALL_VALUE ? "" : value)
+            }
           >
-            <option value="">All bases</option>
-            {bases.map((base) => (
-              <option key={base.id} value={base.id}>
-                {base.label}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger
+              id={`${prefix}-base`}
+              className="h-11 w-full md:h-9 md:w-48"
+            >
+              <SelectValue placeholder="All bases" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL_VALUE}>All bases</SelectItem>
+              {bases.map((base) => (
+                <SelectItem key={base.id} value={base.id}>
+                  {base.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${prefix}-equipment`} className={LABEL_CLASSES}>
             Equipment
           </Label>
-          <select
-            id={`${prefix}-equipment`}
-            value={values.equipmentTypeId}
-            onChange={(event) => set("equipmentTypeId", event.target.value)}
-            className={cn(controlClasses, "md:w-48")}
+          <Select
+            value={values.equipmentTypeId || ALL_VALUE}
+            onValueChange={(value) =>
+              set("equipmentTypeId", value === ALL_VALUE ? "" : value)
+            }
           >
-            <option value="">All equipment</option>
-            {equipmentTypes.map((type) => (
-              <option key={type.id} value={type.id}>
-                {type.label}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger
+              id={`${prefix}-equipment`}
+              className="h-11 w-full md:h-9 md:w-48"
+            >
+              <SelectValue placeholder="All equipment" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL_VALUE}>All equipment</SelectItem>
+              {equipmentTypes.map((type) => (
+                <SelectItem key={type.id} value={type.id}>
+                  {type.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2 xl:w-56 xl:flex-1">
           <Label htmlFor={`${prefix}-q`} className={LABEL_CLASSES}>

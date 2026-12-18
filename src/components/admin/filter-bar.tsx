@@ -5,8 +5,17 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { selectClassName } from "./form-field";
+
+/** Radix Select reserves the empty string, so "All" is a sentinel mapped back. */
+const ALL_VALUE = "all";
 
 export type FilterOption = { value: string; label: string };
 
@@ -159,21 +168,26 @@ export function FilterBar({
             >
               {control.label}
             </label>
-            <select
-              id={id}
-              value={value}
-              onChange={(event) =>
-                navigate({ [control.name]: event.target.value })
+            <Select
+              value={value || ALL_VALUE}
+              onValueChange={(next) =>
+                navigate({
+                  [control.name]: next === ALL_VALUE ? "" : next,
+                })
               }
-              className={cn(selectClassName, "h-8")}
             >
-              <option value="">{control.allLabel}</option>
-              {control.options.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id={id} className="h-8 w-full">
+                <SelectValue placeholder={control.allLabel} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL_VALUE}>{control.allLabel}</SelectItem>
+                {control.options.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         );
       })}
