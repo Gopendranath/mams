@@ -18,7 +18,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:check": "drizzle-kit check",
     "db:studio": "drizzle-kit studio",
-    "seed": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env --import ./scripts/ts-resolve.mjs src/server/db/seed.ts"
+    "seed": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env --import ./scripts/ts-resolve.mjs src/server/db/seed.ts",
+    "postinstall": "node scripts/prepare-deploy-db.mjs"
   },
   "dependencies": {
     "better-auth": "^1.7.30",
