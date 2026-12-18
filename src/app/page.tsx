@@ -1,7 +1,17 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { getSession, toSessionUser } from "@/server/session";
 
-export default function Home() {
+/**
+ * Public landing page. A signed-in visitor is sent straight to the dashboard
+ * instead of seeing a marketing page with a dead-end Sign in link.
+ */
+export default async function Home() {
+  const session = await getSession();
+  const user = session ? toSessionUser(session.user) : null;
+  if (user?.isActive) redirect("/dashboard");
+
   return (
     <main className="mx-auto flex min-h-svh max-w-3xl flex-col justify-center gap-8 px-6">
       <div className="space-y-4">
