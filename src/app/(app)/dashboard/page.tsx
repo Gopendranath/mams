@@ -1,134 +1,324 @@
-import { Inbox } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { DataTableShell } from "@/components/domain/data-table-shell";
+import { DashboardFilterBar } from "@/components/dashboard/dashboard-filter-bar";
+import {
+  loadBaseFilterOptions,
+  loadEquipmentFilterOptions,
+} from "@/components/dashboard/filter-options";
+import { NetMovementTable } from "@/components/dashboard/net-movement-table";
 import { EmptyState } from "@/components/domain/empty-state";
 import { KpiTile } from "@/components/domain/kpi-tile";
 import { PageHeader } from "@/components/domain/page-header";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { systemClock } from "@/lib/clock";
+import { AppError } from "@/lib/errors";
 import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { cn } from "@/lib/utils";
+  formatPeriod,
+  formatQuantity,
+  formatSignedQuantity,
+} from "@/lib/format";
+import {
+  pickSearchParams,
+  type SearchParams,
+  withQuery,
+} from "@/lib/search-params";
+import { requirePageAuth } from "@/server/session";
+import { resolvePeriod } from "@/server/modules/dashboard/formulas";
+import { dashboardQuerySchema } from "@/server/modules/dashboard/schema";
+import {
+  createDashboardService,
+  resolveDashboardScope,
+} from "@/server/modules/dashboard/service";
+import type {
+  NetMovementResponse,
+  SummaryResponse,
+} from "@/server/modules/dashboard/types";
+import { getAssignmentService } from "@/server/modules/assignments/service";
+import { auditService } from "@/server/modules/audit/audit.service";
+import { createInventoryService } from "@/server/modules/inventory/service";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
-const LEDGER_COLUMNS = [
-  "Date",
-  "Reference",
-  "Movement",
-  "Equipment",
-  "Base",
-  "Quantity",
-] as const;
+const FILTER_KEYS = ["from", "to", "baseId", "equipmentTypeId"] as const;
 
-export default function DashboardPage() {
+type DashboardPageProps = {
+  searchParams: Promise<SearchParams>;
+};
+
+function ledgerHref(params: Record<string, string | undefined>): string {
+  return withQuery("/inventory/ledger", params);
+}
+
+export default async function DashboardPage({
+  searchParams,
+}: DashboardPageProps) {
+  const params = await searchParams;
+  const auth = await requirePageAuth();
+
+  const rawQuery = pickSearchParams(params, FILTER_KEYS);
+  const parsed = dashboardQuerySchema.safeParse(rawQuery);
+  const query = parsed.success ? parsed.data : {};
+  const filterError = parsed.success
+    ? null
+    : "The filters in this address are not valid, so the current month is shown instead.";
+
+  const bases = loadBaseFilterOptions(auth.scope);
+  const equipmentTypes = loadEquipmentFilterOptions();
+
+  let summary: SummaryResponse | null = null;
+  let netMovement: NetMovementResponse | null = null;
+  let readError: string | null = null;
+  try {
+    const service = createDashboardService({
+      clock: systemClock,
+      assignment: getAssignmentService(),
+      inventory: createInventoryService({
+        clock: systemClock,
+        audit: auditService,
+      }),
+    });
+    const scope = resolveDashboardScope(auth, query.baseId);
+    summary = service.getSummary(query, scope);
+    netMovement = service.getNetMovement(query, scope);
+  } catch (error) {
+    if (!(error instanceof AppError)) throw error;
+    readError = error.message;
+  }
+
+  const today = systemClock.now().toISOString().slice(0, 10);
+  const period = summary?.data.period ?? resolvePeriod(query, today);
+  const baseParam = query.baseId ? { baseId: query.baseId } : {};
+  const equipmentParam = query.equipmentTypeId
+    ? { equipmentTypeId: query.equipmentTypeId }
+    : {};
+  const periodParams = {
+    from: period.from,
+    to: period.to,
+    ...baseParam,
+    ...equipmentParam,
+  };
+  const noBases =
+    summary !== null && summary.meta.resolvedBaseCount === 0 && !query.baseId;
+
   return (
     <div className="flex flex-col gap-8 md:gap-10">
       <PageHeader
         title="Overview"
-        description="Stock position across your bases, with the latest ledger entries."
+        description="Stock position across your bases for the selected period, with the ledger behind every figure."
         actions={
-          <Button asChild>
-            <Link href="/purchases">Record purchase</Link>
-          </Button>
+          <>
+            <Button asChild variant="outline">
+              <Link href="/inventory/ledger">Open ledger</Link>
+            </Button>
+            <Button asChild>
+              <Link href="/purchases">Record purchase</Link>
+            </Button>
+          </>
         }
       />
 
-      <section aria-labelledby="stock-position" className="space-y-4">
-        <h2 id="stock-position" className="text-title font-semibold text-ink">
-          Stock position
-        </h2>
-        <div className="grid gap-4 md:grid-cols-3 xl:grid-cols-[1.5fr_1fr_1fr_1fr]">
-          <KpiTile
-            emphasis
-            className="md:col-span-3 xl:col-span-1"
-            label="On hand"
-            value="0"
-            unit="units"
-            context="Across all bases"
-            href="/inventory"
-          />
-          <KpiTile
-            label="Available"
-            value="0"
-            unit="units"
-            context="Ready to assign"
-            href="/inventory?state=available"
-          />
-          <KpiTile
-            label="Assigned"
-            value="0"
-            unit="units"
-            context="In the field"
-            href="/assignments"
-          />
-          <KpiTile
-            label="In transit"
-            value="0"
-            unit="units"
-            context="Awaiting receipt"
-            href="/transfers?status=DISPATCHED"
-          />
-        </div>
-      </section>
+      <DashboardFilterBar
+        key={`${period.from}-${period.to}-${query.baseId ?? "all"}-${query.equipmentTypeId ?? "all"}`}
+        bases={bases}
+        equipmentTypes={equipmentTypes}
+        initial={{
+          from: period.from,
+          to: period.to,
+          ...(query.baseId ? { baseId: query.baseId } : {}),
+          ...(query.equipmentTypeId
+            ? { equipmentTypeId: query.equipmentTypeId }
+            : {}),
+        }}
+      />
 
-      <section aria-labelledby="recent-movements" className="space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <h2
-            id="recent-movements"
-            className="text-title font-semibold text-ink"
-          >
-            Recent movements
-          </h2>
-          <Button asChild variant="ghost" size="sm">
-            <Link href="/audit">Open audit log</Link>
-          </Button>
-        </div>
-        <DataTableShell
-          emptyState={
-            <EmptyState
-              headingLevel={3}
-              icon={Inbox}
-              title="No movements yet"
-              description="Purchases, transfers, assignments and expenditures appear here as they are recorded."
-              action={
+      {filterError ? (
+        <Alert className="border-warn/40 bg-warn-soft text-warn">
+          <TriangleAlert aria-hidden="true" />
+          <AlertTitle>Invalid filters</AlertTitle>
+          <AlertDescription className="text-warn">
+            {filterError}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      {readError ? (
+        <Alert variant="destructive">
+          <TriangleAlert aria-hidden="true" />
+          <AlertTitle>Could not read the dashboard</AlertTitle>
+          <AlertDescription>
+            {readError} Clear the filters and try again.
+          </AlertDescription>
+          <div className="col-span-full pt-2">
+            <Button asChild variant="outline">
+              <Link href="/dashboard">Reset filters</Link>
+            </Button>
+          </div>
+        </Alert>
+      ) : null}
+
+      {noBases && !readError ? (
+        <div className="rounded-xl bg-card shadow-card">
+          <EmptyState
+            title={
+              auth.user.role === "ADMIN"
+                ? "No bases exist yet"
+                : "No bases are in your scope"
+            }
+            description={
+              auth.user.role === "ADMIN"
+                ? "Create a base first. Balances and movements are always attributed to one."
+                : "An Admin grants base access. Until one is granted, there is nothing your account may read."
+            }
+            action={
+              auth.user.role === "ADMIN" ? (
                 <Button asChild variant="outline">
-                  <Link href="/inventory">View inventory</Link>
+                  <Link href="/admin/bases">Manage bases</Link>
                 </Button>
-              }
+              ) : undefined
+            }
+          />
+        </div>
+      ) : null}
+
+      {summary && netMovement && !noBases ? (
+        <>
+          {summary.data.reconciliationDifference !== 0 ? (
+            <Alert className="border-warn/40 bg-warn-soft text-warn">
+              <TriangleAlert aria-hidden="true" />
+              <AlertTitle>
+                Ledger and balances disagree by{" "}
+                {formatQuantity(summary.data.reconciliationDifference)}
+              </AlertTitle>
+              <AlertDescription className="text-warn">
+                A malformed ledger row can cause this. Run reconciliation from
+                Inventory to find the drift.
+              </AlertDescription>
+            </Alert>
+          ) : null}
+          {summary.data.availableAssets < 0 ? (
+            <Alert className="border-warn/40 bg-warn-soft text-warn">
+              <TriangleAlert aria-hidden="true" />
+              <AlertTitle>Available is negative</AlertTitle>
+              <AlertDescription className="text-warn">
+                Assigned stock exceeds closing stock at the period end. Check
+                whether a backdated correction is involved.
+              </AlertDescription>
+            </Alert>
+          ) : null}
+
+          <section aria-labelledby="position-heading" className="space-y-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2
+                id="position-heading"
+                className="text-title font-semibold text-ink"
+              >
+                Period position
+              </h2>
+              <p className="font-mono text-xs text-ink-muted">
+                {formatPeriod(period.from, period.to)} · end exclusive
+              </p>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[1.5fr_repeat(4,minmax(0,1fr))]">
+              <KpiTile
+                emphasis
+                className="md:col-span-2 xl:col-span-1"
+                label="Closing balance"
+                value={formatQuantity(summary.data.closingBalance)}
+                unit="units"
+                context={`As of ${period.to}, end exclusive`}
+                href={ledgerHref({
+                  to: period.to,
+                  ...baseParam,
+                  ...equipmentParam,
+                })}
+              />
+              <KpiTile
+                label="Opening"
+                value={formatQuantity(summary.data.openingBalance)}
+                unit="units"
+                context={`Before ${period.from}`}
+                href={ledgerHref({
+                  to: period.from,
+                  ...baseParam,
+                  ...equipmentParam,
+                })}
+              />
+              <KpiTile
+                label="Net movement"
+                value={formatSignedQuantity(summary.data.netMovement)}
+                unit="units"
+                context="Purchases + transfers in − transfers out"
+                href={ledgerHref(periodParams)}
+              />
+              <KpiTile
+                label="Assigned"
+                value={formatQuantity(summary.data.assignedAssets)}
+                unit="units"
+                context="Allocated at period end"
+                href="/assignments"
+              />
+              <KpiTile
+                label="Expended"
+                value={formatQuantity(summary.data.expended)}
+                unit="units"
+                context="Consumed in the period"
+                href={ledgerHref({ ...periodParams, kind: "EXPENDITURE" })}
+              />
+            </div>
+            <dl className="grid gap-4 rounded-xl border border-line bg-surface px-4 py-3 sm:grid-cols-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <dt className="text-label font-semibold uppercase text-ink-muted">
+                  Available
+                </dt>
+                <dd className="font-mono text-mono tabular-nums text-ink">
+                  {formatQuantity(summary.data.availableAssets)}
+                  <span className="ml-2 text-xs text-ink-muted">
+                    closing minus assigned
+                  </span>
+                </dd>
+              </div>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <dt className="text-label font-semibold uppercase text-ink-muted">
+                  In transit
+                </dt>
+                <dd className="font-mono text-mono tabular-nums text-ink">
+                  {formatQuantity(summary.data.inTransit)}
+                  <span className="ml-2 text-xs text-ink-muted">
+                    dispatched, not received
+                  </span>
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          <section aria-labelledby="net-movement-heading" className="space-y-4">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div className="space-y-1">
+                <h2
+                  id="net-movement-heading"
+                  className="text-title font-semibold text-ink"
+                >
+                  Net movement
+                </h2>
+                <p className="text-body text-ink-muted">
+                  Purchases, transfers in and transfers out per equipment type.
+                  Expenditures and adjustments are excluded.
+                </p>
+              </div>
+              <Button asChild variant="ghost" size="sm">
+                <Link href={ledgerHref(periodParams)}>View in ledger</Link>
+              </Button>
+            </div>
+            <NetMovementTable
+              rows={netMovement.data.rows}
+              totals={netMovement.data.totals}
+              period={period}
             />
-          }
-        >
-          <Table containerLabel="Recent stock movements">
-            <TableCaption className="sr-only">
-              Recent stock movements
-            </TableCaption>
-            <TableHeader className="bg-surface-sunken">
-              <TableRow className="border-line hover:bg-transparent">
-                {LEDGER_COLUMNS.map((column) => (
-                  <TableHead
-                    key={column}
-                    scope="col"
-                    className={cn(
-                      "h-10 px-4 text-label font-semibold uppercase text-ink-secondary",
-                      column === "Quantity" && "text-right",
-                    )}
-                  >
-                    {column}
-                  </TableHead>
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody />
-          </Table>
-        </DataTableShell>
-      </section>
+          </section>
+        </>
+      ) : null}
     </div>
   );
 }
