@@ -1,4 +1,5 @@
 import { getStore } from "@netlify/blobs";
+import { auth } from "@/server/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -39,5 +40,44 @@ export async function GET() {
         ? `${error.name}: ${error.message}`
         : String(error);
   }
+
+  const storage = auth.options.secondaryStorage;
+  if (storage) {
+    try {
+      result.storageIncrement = await withTimeout(
+        storage.increment("probe-rate", 60),
+      );
+      result.storageSet = await withTimeout(
+        storage.set("probe-session", '{"a":1}', 60).then(() => "ok"),
+      );
+      result.storageGet = await withTimeout(storage.get("probe-session"));
+      result.storageGetAndDelete = await withTimeout(
+        storage.getAndDelete("probe-session"),
+      );
+    } catch (error) {
+      result.storageError =
+        error instanceof Error
+          ? `${error.name}: ${error.message}`
+          : String(error);
+    }
+  } else {
+    result.storage = "not configured";
+  }
+
+  result.signIn = await withTimeout(
+    auth.api
+      .signInEmail({
+        body: { email: "admin@mams.local", password: "DevPassword!2026" },
+      })
+      .then((r) => ({ ok: true, hasToken: Boolean(r.token) }))
+      .catch((error: unknown) => ({
+        ok: false,
+        error:
+          error instanceof Error
+            ? `${error.name}: ${error.message}`
+            : String(error),
+      })),
+  );
+
   return Response.json(result);
 }
