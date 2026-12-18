@@ -47,6 +47,19 @@ export async function GET() {
       result.storageIncrement = await withTimeout(
         storage.increment("probe-rate", 60),
       );
+      result.storageIncrementFresh = await withTimeout(
+        storage.increment(`probe-rate-${Date.now()}`, 60),
+      );
+      result.manualSequence = await withTimeout(
+        (async () => {
+          const probeStore = getStore({ name: "mams-probe" });
+          const entry = await probeStore.getWithMetadata("probe-rate");
+          await probeStore.set("probe-rate", "9", {
+            metadata: { expiresAt: Date.now() + 60_000 },
+          });
+          return entry ? `existing:${entry.data}` : "created";
+        })(),
+      );
       result.storageSet = await withTimeout(
         storage.set("probe-session", '{"a":1}', 60).then(() => "ok"),
       );
