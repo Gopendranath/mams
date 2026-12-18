@@ -4,6 +4,7 @@ import { RotateCcw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { FilterPanel } from "@/components/domain/filter-panel";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -12,7 +13,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { cn } from "@/lib/utils";
 
 /** Radix Select reserves the empty string, so "All" is a sentinel mapped back. */
 const ALL_VALUE = "all";
@@ -124,109 +124,116 @@ export function FilterBar({
     Boolean(values[control.name]),
   );
 
+  const activeCount = controls.filter((control) =>
+    Boolean(values[control.name]),
+  ).length;
+
   return (
-    <div className={cn("flex flex-wrap items-end gap-3", className)}>
-      {controls.map((control) => {
-        const value = values[control.name] ?? "";
-        const id = `filter-${control.name}`;
+    <FilterPanel activeCount={activeCount} className={className}>
+      <div className="flex flex-wrap items-end gap-3">
+        {controls.map((control) => {
+          const value = values[control.name] ?? "";
+          const id = `filter-${control.name}`;
 
-        if (control.kind === "text") {
-          return (
-            <TextFilter
-              key={control.name}
-              name={control.name}
-              label={control.label}
-              placeholder={control.placeholder}
-              value={value}
-              onCommit={(next) => navigate({ [control.name]: next })}
-            />
-          );
-        }
+          if (control.kind === "text") {
+            return (
+              <TextFilter
+                key={control.name}
+                name={control.name}
+                label={control.label}
+                placeholder={control.placeholder}
+                value={value}
+                onCommit={(next) => navigate({ [control.name]: next })}
+              />
+            );
+          }
 
-        if (control.kind === "date") {
+          if (control.kind === "date") {
+            return (
+              <div key={control.name} className="space-y-1">
+                <label
+                  htmlFor={id}
+                  className="block text-label font-semibold uppercase text-ink-muted"
+                >
+                  {control.label}
+                </label>
+                <Input
+                  id={id}
+                  type="date"
+                  value={value}
+                  onChange={(event) =>
+                    navigate({ [control.name]: event.target.value })
+                  }
+                  className="h-8 w-36"
+                />
+              </div>
+            );
+          }
+
           return (
-            <div key={control.name} className="space-y-1">
+            <div key={control.name} className="min-w-36 space-y-1">
               <label
                 htmlFor={id}
                 className="block text-label font-semibold uppercase text-ink-muted"
               >
                 {control.label}
               </label>
-              <Input
-                id={id}
-                type="date"
-                value={value}
-                onChange={(event) =>
-                  navigate({ [control.name]: event.target.value })
+              <Select
+                value={value || ALL_VALUE}
+                onValueChange={(next) =>
+                  navigate({
+                    [control.name]: next === ALL_VALUE ? "" : next,
+                  })
                 }
-                className="h-8 w-36"
-              />
-            </div>
-          );
-        }
-
-        return (
-          <div key={control.name} className="min-w-36 space-y-1">
-            <label
-              htmlFor={id}
-              className="block text-label font-semibold uppercase text-ink-muted"
-            >
-              {control.label}
-            </label>
-            <Select
-              value={value || ALL_VALUE}
-              onValueChange={(next) =>
-                navigate({
-                  [control.name]: next === ALL_VALUE ? "" : next,
-                })
-              }
-            >
-              <SelectTrigger id={id} className="h-8 w-full">
-                {/*
+              >
+                <SelectTrigger id={id} className="h-8 w-full">
+                  {/*
                   Radix only shows the placeholder for an empty value, and the
                   trigger is always the "all" sentinel here, so the label is
                   resolved from our own data instead of mounted items. Without
                   this every select renders blank until it is opened once.
                 */}
-                <SelectValue placeholder={control.allLabel}>
-                  {value
-                    ? (control.options.find((option) => option.value === value)
-                        ?.label ?? value)
-                    : control.allLabel}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL_VALUE}>{control.allLabel}</SelectItem>
-                {control.options.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        );
-      })}
+                  <SelectValue placeholder={control.allLabel}>
+                    {value
+                      ? (control.options.find(
+                          (option) => option.value === value,
+                        )?.label ?? value)
+                      : control.allLabel}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_VALUE}>{control.allLabel}</SelectItem>
+                  {control.options.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          );
+        })}
 
-      {hasActiveFilter ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => startTransition(() => router.replace(basePath))}
+        {hasActiveFilter ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => startTransition(() => router.replace(basePath))}
+          >
+            <RotateCcw aria-hidden="true" />
+            Reset
+          </Button>
+        ) : null}
+
+        <span
+          role="status"
+          aria-live="polite"
+          className="pb-1 text-xs text-ink-muted"
         >
-          <RotateCcw aria-hidden="true" />
-          Reset
-        </Button>
-      ) : null}
-
-      <span
-        role="status"
-        aria-live="polite"
-        className="pb-1 text-xs text-ink-muted"
-      >
-        {isPending ? "Updating…" : ""}
-      </span>
-    </div>
+          {isPending ? "Updating…" : ""}
+        </span>
+      </div>
+    </FilterPanel>
   );
 }

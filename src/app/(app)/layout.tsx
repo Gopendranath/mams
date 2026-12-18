@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { AppSidebar } from "@/components/shell/app-sidebar";
 import { AppTopBar } from "@/components/shell/app-top-bar";
+import { MobileBottomNav } from "@/components/shell/mobile-bottom-nav";
 import { requirePageAuth } from "@/server/session";
 
 export const metadata: Metadata = {
@@ -34,11 +35,12 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <main
           id="main-content"
           tabIndex={-1}
-          className="min-w-0 flex-1 px-4 py-6 focus:outline-none md:px-6 md:py-8"
+          className="min-w-0 flex-1 px-4 pb-24 pt-6 focus:outline-none md:px-6 md:py-8"
         >
           {children}
         </main>
       </div>
+      <MobileBottomNav role={user.role} />
     </div>
   );
 }

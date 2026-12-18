@@ -224,10 +224,10 @@ function PositionSection({
           {formatPeriod(period.from, period.to)} · end exclusive
         </p>
       </div>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[1.5fr_repeat(4,minmax(0,1fr))]">
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-[1.5fr_repeat(4,minmax(0,1fr))]">
         <KpiTile
           emphasis
-          className="md:col-span-2 xl:col-span-1"
+          className="col-span-2 xl:col-span-1"
           label="Closing balance"
           value={formatQuantity(summary.data.closingBalance)}
           unit="units"
@@ -362,6 +362,24 @@ export default async function DashboardPage({
   const noBases =
     summary !== null && summary.meta.resolvedBaseCount === 0 && !query.baseId;
 
+  const filterBar = (
+    <Suspense fallback={<FilterBarFallback />}>
+      <DashboardFilterBar
+        key={`${period.from}-${period.to}-${query.baseId ?? "all"}-${query.equipmentTypeId ?? "all"}`}
+        bases={bases}
+        equipmentTypes={equipmentTypes}
+        initial={{
+          from: period.from,
+          to: period.to,
+          ...(query.baseId ? { baseId: query.baseId } : {}),
+          ...(query.equipmentTypeId
+            ? { equipmentTypeId: query.equipmentTypeId }
+            : {}),
+        }}
+      />
+    </Suspense>
+  );
+
   return (
     <div className="flex flex-col gap-8 md:gap-10">
       <PageHeader
@@ -379,22 +397,6 @@ export default async function DashboardPage({
         }
       />
 
-      <Suspense fallback={<FilterBarFallback />}>
-        <DashboardFilterBar
-          key={`${period.from}-${period.to}-${query.baseId ?? "all"}-${query.equipmentTypeId ?? "all"}`}
-          bases={bases}
-          equipmentTypes={equipmentTypes}
-          initial={{
-            from: period.from,
-            to: period.to,
-            ...(query.baseId ? { baseId: query.baseId } : {}),
-            ...(query.equipmentTypeId
-              ? { equipmentTypeId: query.equipmentTypeId }
-              : {}),
-          }}
-        />
-      </Suspense>
-
       <FilterAlerts filterError={filterError} readError={readError} />
 
       {noBases && !readError ? <NoBasesNotice role={auth.user.role} /> : null}
@@ -408,13 +410,16 @@ export default async function DashboardPage({
             filterParams={filterParams}
             periodParams={periodParams}
           />
+          {filterBar}
           <NetMovementSection
             netMovement={netMovement}
             period={period}
             periodParams={periodParams}
           />
         </>
-      ) : null}
+      ) : (
+        filterBar
+      )}
     </div>
   );
 }

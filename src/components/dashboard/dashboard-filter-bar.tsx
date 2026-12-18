@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { type FormEvent, useId, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { FilterPanel } from "@/components/domain/filter-panel";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -122,67 +123,76 @@ export function DashboardFilterBar({
     initial.baseId || initial.equipmentTypeId || searchParams.get("from"),
   );
 
+  const activeCount = [
+    initial.baseId,
+    initial.equipmentTypeId,
+    searchParams.get("from"),
+    searchParams.get("to"),
+  ].filter(Boolean).length;
+
   return (
-    <search aria-label="Dashboard filters" className="block">
-      <form
-        onSubmit={handleSubmit}
-        className="rounded-xl border border-line bg-surface p-4"
-      >
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-[repeat(4,minmax(0,1fr))_auto] xl:items-end">
-          <div className="space-y-1.5">
-            <Label htmlFor={fromId}>From</Label>
-            <Input
-              id={fromId}
-              name="from"
-              type="date"
-              defaultValue={initial.from}
-              aria-describedby={periodHelpId}
-              className="h-11 md:h-9"
+    <FilterPanel activeCount={activeCount}>
+      <search aria-label="Dashboard filters" className="block">
+        <form
+          onSubmit={handleSubmit}
+          className="rounded-xl border border-line bg-surface p-4"
+        >
+          <div className="grid grid-cols-2 gap-4 xl:grid-cols-[repeat(4,minmax(0,1fr))_auto] xl:items-end">
+            <div className="space-y-1.5">
+              <Label htmlFor={fromId}>From</Label>
+              <Input
+                id={fromId}
+                name="from"
+                type="date"
+                defaultValue={initial.from}
+                aria-describedby={periodHelpId}
+                className="h-11 md:h-9"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor={toId}>To (exclusive)</Label>
+              <Input
+                id={toId}
+                name="to"
+                type="date"
+                defaultValue={initial.to}
+                aria-describedby={periodHelpId}
+                className="h-11 md:h-9"
+              />
+            </div>
+            <FilterSelect
+              label="Base"
+              labelId={baseLabelId}
+              name="baseId"
+              defaultValue={initial.baseId ?? ALL}
+              allLabel="All bases"
+              options={bases}
             />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor={toId}>To (exclusive)</Label>
-            <Input
-              id={toId}
-              name="to"
-              type="date"
-              defaultValue={initial.to}
-              aria-describedby={periodHelpId}
-              className="h-11 md:h-9"
+            <FilterSelect
+              label="Equipment"
+              labelId={equipmentLabelId}
+              name="equipmentTypeId"
+              defaultValue={initial.equipmentTypeId ?? ALL}
+              allLabel="All equipment"
+              options={equipmentTypes}
             />
-          </div>
-          <FilterSelect
-            label="Base"
-            labelId={baseLabelId}
-            name="baseId"
-            defaultValue={initial.baseId ?? ALL}
-            allLabel="All bases"
-            options={bases}
-          />
-          <FilterSelect
-            label="Equipment"
-            labelId={equipmentLabelId}
-            name="equipmentTypeId"
-            defaultValue={initial.equipmentTypeId ?? ALL}
-            allLabel="All equipment"
-            options={equipmentTypes}
-          />
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit" disabled={pending} className="h-11 md:h-9">
-              {pending ? "Updating…" : "Apply filters"}
-            </Button>
-            {hasFilters ? (
-              <Button asChild variant="ghost" className="h-11 md:h-9">
-                <Link href={pathname}>Reset</Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="submit" disabled={pending} className="h-11 md:h-9">
+                {pending ? "Updating…" : "Apply filters"}
               </Button>
-            ) : null}
+              {hasFilters ? (
+                <Button asChild variant="ghost" className="h-11 md:h-9">
+                  <Link href={pathname}>Reset</Link>
+                </Button>
+              ) : null}
+            </div>
           </div>
-        </div>
-        <p id={periodHelpId} className="mt-3 text-xs text-ink-muted">
-          The period is half-open: the From date is included and the To date is
-          not. Empty dates fall back to the current month to date.
-        </p>
-      </form>
-    </search>
+          <p id={periodHelpId} className="mt-3 text-xs text-ink-muted">
+            The period is half-open: the From date is included and the To date
+            is not. Empty dates fall back to the current month to date.
+          </p>
+        </form>
+      </search>
+    </FilterPanel>
   );
 }

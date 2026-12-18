@@ -1,8 +1,9 @@
 "use client";
 
-import { SlidersHorizontal, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { FilterPanel } from "@/components/domain/filter-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,15 +14,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
 
 /** Radix Select reserves the empty string, so "All" is a sentinel mapped back. */
 const ALL_VALUE = "all";
@@ -56,9 +48,9 @@ type PurchaseFiltersProps = {
 const LABEL_CLASSES = "text-label font-semibold uppercase text-ink-secondary";
 
 /**
- * URL-driven filter bar. Inline from `md`; a bottom sheet on mobile, per
- * DESIGN.md "Filter bars collapse into sheets". Applying resets to page 1 by
- * rebuilding the query string from the fields.
+ * URL-driven filter bar. Collapses behind the shared Filters button on mobile
+ * and stays inline from `md` upward. Applying resets to page 1 by rebuilding
+ * the query string from the fields.
  */
 export function PurchaseFilters({
   bases,
@@ -66,7 +58,6 @@ export function PurchaseFilters({
   initial,
 }: PurchaseFiltersProps) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
   const [values, setValues] = useState<PurchaseFilterValues>({
     from: initial.from ?? "",
     to: initial.to ?? "",
@@ -89,7 +80,6 @@ export function PurchaseFilters({
     for (const [key, value] of Object.entries(values)) {
       if (value) params.set(key, value);
     }
-    setOpen(false);
     router.push(
       params.size > 0 ? `/purchases?${params.toString()}` : "/purchases",
     );
@@ -97,7 +87,6 @@ export function PurchaseFilters({
 
   function clear() {
     setValues(EMPTY_FILTERS);
-    setOpen(false);
     router.push("/purchases");
   }
 
@@ -228,64 +217,14 @@ export function PurchaseFilters({
   }
 
   return (
-    <>
+    <FilterPanel activeCount={activeCount}>
       <form
         onSubmit={apply}
         aria-label="Filter purchases"
-        className="hidden rounded-xl bg-card p-4 shadow-card md:block"
+        className="rounded-xl bg-card p-4 shadow-card"
       >
         {fields("purchase-filters")}
       </form>
-
-      <div className="flex items-center gap-2 md:hidden">
-        <Sheet open={open} onOpenChange={setOpen}>
-          <SheetTrigger asChild>
-            <Button type="button" variant="outline" className="h-11">
-              <SlidersHorizontal aria-hidden="true" />
-              Filters
-              {activeCount > 0 ? (
-                <span className="ml-1 inline-flex size-5 items-center justify-center rounded-full bg-field-soft font-mono text-[11px] text-field-deep">
-                  {activeCount}
-                </span>
-              ) : null}
-            </Button>
-          </SheetTrigger>
-          <SheetContent side="bottom" className="max-h-[85svh] gap-0">
-            <SheetHeader className="pb-2">
-              <SheetTitle className="text-headline font-normal">
-                Filter purchases
-              </SheetTitle>
-              <SheetDescription>
-                Narrow by date, base, equipment or reference.
-              </SheetDescription>
-            </SheetHeader>
-            <form
-              onSubmit={apply}
-              aria-label="Filter purchases"
-              className="flex min-h-0 flex-col"
-            >
-              <div className="overflow-y-auto px-4 py-2">
-                {fields("purchase-filters-sheet")}
-              </div>
-              <SheetFooter className="border-t border-line">
-                <Button type="submit" className="h-11">
-                  Apply filters
-                </Button>
-                {activeCount > 0 ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={clear}
-                    className="h-11"
-                  >
-                    Clear filters
-                  </Button>
-                ) : null}
-              </SheetFooter>
-            </form>
-          </SheetContent>
-        </Sheet>
-      </div>
-    </>
+    </FilterPanel>
   );
 }

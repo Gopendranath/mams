@@ -2,10 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useState, useTransition } from "react";
-import { ChevronDown, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { RotateCcw, SlidersHorizontal } from "lucide-react";
+import { FilterPanel } from "@/components/domain/filter-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
 import {
   Select,
   SelectContent,
@@ -71,7 +71,6 @@ function useTransferFilters() {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [resetKey, setResetKey] = useState(0);
-  const [expanded, setExpanded] = useState(false);
 
   function apply(params: URLSearchParams) {
     const search = params.toString();
@@ -85,25 +84,12 @@ function useTransferFilters() {
     apply(buildFilterParams(new FormData(event.currentTarget)));
   }
 
-  function toggleExpanded() {
-    setExpanded((value) => !value);
-  }
-
   function reset() {
     setResetKey((key) => key + 1);
     apply(new URLSearchParams());
   }
 
-  return { pending, resetKey, expanded, handleSubmit, toggleExpanded, reset };
-}
-
-function ActiveFilterBadge({ count }: { count: number }) {
-  if (count === 0) return null;
-  return (
-    <span className="rounded-full bg-field-soft px-2 py-0.5 text-label font-semibold uppercase text-field-deep">
-      {count} active
-    </span>
-  );
+  return { pending, resetKey, handleSubmit, reset };
 }
 
 function UpdatingStatus({ pending }: { pending: boolean }) {
@@ -120,35 +106,6 @@ function UpdatingStatus({ pending }: { pending: boolean }) {
         Updating filters
       </span>
     </>
-  );
-}
-
-function FilterToggle({
-  expanded,
-  onToggle,
-}: {
-  expanded: boolean;
-  onToggle: () => void;
-}) {
-  return (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      className="h-11 md:hidden"
-      aria-expanded={expanded}
-      aria-controls="transfer-filters-body"
-      onClick={onToggle}
-    >
-      {expanded ? "Hide filters" : "Show filters"}
-      <ChevronDown
-        aria-hidden="true"
-        className={cn(
-          "transition-transform motion-reduce:transition-none",
-          expanded && "rotate-180",
-        )}
-      />
-    </Button>
   );
 }
 
@@ -337,7 +294,6 @@ function FilterForm({
   bases,
   query,
   resetKey,
-  expanded,
   pending,
   onSubmit,
   onReset,
@@ -345,7 +301,6 @@ function FilterForm({
   bases: BaseOption[];
   query: TransferListQuery;
   resetKey: number;
-  expanded: boolean;
   pending: boolean;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onReset: () => void;
@@ -354,12 +309,8 @@ function FilterForm({
     <search aria-label="Filter transfers">
       <form
         key={resetKey}
-        id="transfer-filters-body"
         onSubmit={onSubmit}
-        className={cn(
-          "grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6",
-          !expanded && "hidden md:grid",
-        )}
+        className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6"
       >
         <StatusFilter query={query} />
         <BaseFilter bases={bases} query={query} />
@@ -397,26 +348,20 @@ export function TransferListFilters({
             aria-hidden="true"
           />
           Filters
-          <ActiveFilterBadge count={activeFilterCount(query)} />
         </h2>
-        <div className="flex items-center gap-2">
-          <UpdatingStatus pending={filters.pending} />
-          <FilterToggle
-            expanded={filters.expanded}
-            onToggle={filters.toggleExpanded}
-          />
-        </div>
+        <UpdatingStatus pending={filters.pending} />
       </div>
 
-      <FilterForm
-        bases={bases}
-        query={query}
-        resetKey={filters.resetKey}
-        expanded={filters.expanded}
-        pending={filters.pending}
-        onSubmit={filters.handleSubmit}
-        onReset={filters.reset}
-      />
+      <FilterPanel activeCount={activeFilterCount(query)}>
+        <FilterForm
+          bases={bases}
+          query={query}
+          resetKey={filters.resetKey}
+          pending={filters.pending}
+          onSubmit={filters.handleSubmit}
+          onReset={filters.reset}
+        />
+      </FilterPanel>
     </section>
   );
 }
