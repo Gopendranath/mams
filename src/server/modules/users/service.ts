@@ -9,7 +9,6 @@ import {
   type AuditSink,
   buildAuditEvent,
 } from "@/server/audit/audit-sink";
-import { revokeCachedSessions } from "@/server/auth";
 import { requirePermission } from "@/server/authorization/guards";
 import { isRole } from "@/server/authorization/permissions";
 import type { AuthContext } from "@/server/authorization/types";
@@ -221,8 +220,7 @@ export function createUserAdminService(deps: UserAdminDeps): UserAdminService {
     ): Promise<UserSummary> {
       requirePermission(ctx, "user:manage");
 
-      let revokeFor: string | undefined;
-      const summary = withTransaction((tx) => {
+      return withTransaction((tx) => {
         const target = repo.findUserById(tx, userId);
         if (!target) throw new NotFoundError();
 
@@ -305,7 +303,6 @@ export function createUserAdminService(deps: UserAdminDeps): UserAdminService {
         }
         if (roleChanged || statusChanged) {
           const sessionCount = revokeAllForUser(tx, target.id);
-          revokeFor = target.id;
           record(tx, ctx, {
             action: "SESSIONS_REVOKED",
             entityType: "USER",
@@ -321,8 +318,6 @@ export function createUserAdminService(deps: UserAdminDeps): UserAdminService {
 
         return summaryFor(tx, target.id);
       });
-      if (revokeFor) await revokeCachedSessions(revokeFor);
-      return summary;
     },
 
     async replaceBaseAccess(
@@ -339,8 +334,7 @@ export function createUserAdminService(deps: UserAdminDeps): UserAdminService {
       }
 
       const now = clock.now().toISOString();
-      let revokeFor: string | undefined;
-      const summary = withTransaction((tx) => {
+      return withTransaction((tx) => {
         const target = repo.findUserById(tx, userId);
         if (!target) throw new NotFoundError();
         if (target.id === ctx.user.id) {
@@ -396,7 +390,6 @@ export function createUserAdminService(deps: UserAdminDeps): UserAdminService {
           }
 
           const sessionCount = revokeAllForUser(tx, userId);
-          revokeFor = userId;
           record(tx, ctx, {
             action: "SESSIONS_REVOKED",
             entityType: "USER",
@@ -409,8 +402,6 @@ export function createUserAdminService(deps: UserAdminDeps): UserAdminService {
 
         return summaryFor(tx, userId);
       });
-      if (revokeFor) await revokeCachedSessions(revokeFor);
-      return summary;
     },
   };
 }
