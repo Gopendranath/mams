@@ -23,6 +23,16 @@ function findFile(base) {
   return undefined;
 }
 
+function isBareSpecifier(specifier) {
+  return (
+    !specifier.startsWith(".") &&
+    !specifier.startsWith("/") &&
+    !specifier.startsWith("file:") &&
+    !specifier.startsWith("node:") &&
+    !specifier.startsWith("#")
+  );
+}
+
 registerHooks({
   resolve(specifier, context, nextResolve) {
     let base;
@@ -41,6 +51,24 @@ registerHooks({
         return { url: pathToFileURL(file).href, shortCircuit: true };
       }
     }
-    return nextResolve(specifier, context);
+
+    try {
+      return nextResolve(specifier, context);
+    } catch (error) {
+      // Some packages have no `exports` map, so Node ESM cannot resolve an
+      // extensionless subpath such as `next/headers`. Retry once with the
+      // conventional `.js` suffix; anything else keeps the original error.
+      if (
+        error?.code === "ERR_MODULE_NOT_FOUND" &&
+        isBareSpecifier(specifier)
+      ) {
+        try {
+          return nextResolve(`${specifier}.js`, context);
+        } catch {
+          // Fall through to the original, more accurate error.
+        }
+      }
+      throw error;
+    }
   },
 });

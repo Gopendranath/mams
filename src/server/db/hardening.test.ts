@@ -1,3 +1,4 @@
+import { verifyPassword } from "better-auth/crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   ensureTestBase,
@@ -7,8 +8,12 @@ import {
   truncateTestTables,
 } from "../../../tests/helpers/db";
 import { getSqlite } from "./index";
-import { BootstrapAdminError, seedAdmin } from "./seed-admin";
-import { seedReferenceData } from "./seed";
+import {
+  SEED_PASSWORD,
+  SeedError,
+  seedDevelopmentDatabase,
+  seedReferenceData,
+} from "./seed";
 
 const USER_ID = "user_hardening";
 const BASE_ID = "base_hardening";
@@ -222,47 +227,222 @@ describe("hardening migration", () => {
 
   it("seeds reference data idempotently", () => {
     const first = seedReferenceData();
-    expect(first).toEqual({ basesInserted: 2, equipmentTypesInserted: 3 });
+    expect(first).toEqual({ basesInserted: 2, equipmentTypesInserted: 4 });
 
     const second = seedReferenceData();
     expect(second).toEqual({ basesInserted: 0, equipmentTypesInserted: 0 });
     expect(countRows("bases")).toBe(2);
-    expect(countRows("equipment_types")).toBe(3);
+    expect(countRows("equipment_types")).toBe(4);
+  });
+});
+
+function allTableCounts(): Record<string, number> {
+  const tables = getSqlite()
+    .prepare(
+      `SELECT name FROM sqlite_master
+       WHERE type = 'table'
+         AND name NOT LIKE 'sqlite_%'
+         AND name NOT LIKE '__drizzle%'
+       ORDER BY name`,
+    )
+    .all() as Array<{ name: string }>;
+  return Object.fromEntries(tables.map(({ name }) => [name, countRows(name)]));
+}
+
+describe("development seed", () => {
+  beforeAll(() => {
+    setupTestDatabase();
   });
 
-  it("seeds the first Admin once and refuses an existing account", async () => {
-    const password = "correct-horse-battery";
-    const result = await seedAdmin("New.Admin@example.test", password);
+  afterAll(() => {
+    teardownTestDatabase();
+  });
 
-    expect(result.email).toBe("new.admin@example.test");
-    const admin = getSqlite()
-      .prepare("SELECT id, email, role, is_active FROM user WHERE id = ?")
-      .get(result.userId) as {
-      id: string;
-      email: string;
-      role: string;
-      is_active: number;
-    };
-    expect(admin).toEqual({
-      id: result.userId,
-      email: "new.admin@example.test",
-      role: "ADMIN",
-      is_active: 1,
+  it("refuses to run in production", async () => {
+    const before = { user: countRows("user"), bases: countRows("bases") };
+
+    await expect(
+      seedDevelopmentDatabase({ nodeEnv: "production" }),
+    ).rejects.toBeInstanceOf(SeedError);
+
+    expect({ user: countRows("user"), bases: countRows("bases") }).toEqual(
+      before,
+    );
+  });
+
+  it("seeds master data and one hashed-password user per role", async () => {
+    const report = await seedDevelopmentDatabase({ nodeEnv: "test" });
+
+    expect(report.reference).toEqual({
+      basesInserted: 2,
+      equipmentTypesInserted: 4,
     });
+    expect(report.users.created).toEqual([
+      "admin@mams.local",
+      "commander@mams.local",
+      "logistics@mams.local",
+    ]);
+    expect(countRows("bases")).toBe(2);
+    expect(countRows("equipment_types")).toBe(4);
 
-    const credential = getSqlite()
-      .prepare("SELECT provider_id, password FROM account WHERE user_id = ?")
-      .get(result.userId) as { provider_id: string; password: string };
-    expect(credential.provider_id).toBe("credential");
-    expect(credential.password).not.toBe(password);
+    const users = getSqlite()
+      .prepare("SELECT email, role, is_active FROM user ORDER BY email")
+      .all();
+    expect(users).toEqual([
+      { email: "admin@mams.local", role: "ADMIN", is_active: 1 },
+      { email: "commander@mams.local", role: "BASE_COMMANDER", is_active: 1 },
+      {
+        email: "logistics@mams.local",
+        role: "LOGISTICS_OFFICER",
+        is_active: 1,
+      },
+    ]);
 
-    const refusal = await seedAdmin(
-      "new.admin@example.test",
-      "another-long-password",
-    ).catch((error: unknown) => error);
-    expect(refusal).toBeInstanceOf(BootstrapAdminError);
-    expect((refusal as Error).message).not.toContain("another-long-password");
-    expect(countRows("user")).toBe(1);
-    expect(countRows("account")).toBe(1);
+    for (const { email } of users as Array<{ email: string }>) {
+      const credential = getSqlite()
+        .prepare(
+          `SELECT a.provider_id AS providerId, a.password AS password
+           FROM account a JOIN user u ON u.id = a.user_id
+           WHERE u.email = ?`,
+        )
+        .get(email) as { providerId: string; password: string };
+      expect(credential.providerId).toBe("credential");
+      expect(credential.password).not.toBe(SEED_PASSWORD);
+      expect(credential.password).not.toContain(SEED_PASSWORD);
+      await expect(
+        verifyPassword({ hash: credential.password, password: SEED_PASSWORD }),
+      ).resolves.toBe(true);
+    }
+
+    const grants = getSqlite()
+      .prepare(
+        `SELECT u.email AS email, b.code AS code
+         FROM user_base_access g
+         JOIN user u ON u.id = g.user_id
+         JOIN bases b ON b.id = g.base_id
+         ORDER BY u.email, b.code`,
+      )
+      .all();
+    expect(grants).toEqual([
+      { email: "commander@mams.local", code: "ALPHA" },
+      { email: "logistics@mams.local", code: "ALPHA" },
+      { email: "logistics@mams.local", code: "BRAVO" },
+    ]);
+  });
+
+  it("seeds the representative transactional dataset", () => {
+    const transferStatuses = getSqlite()
+      .prepare(
+        "SELECT status, count(*) AS total FROM transfers GROUP BY status ORDER BY status",
+      )
+      .all();
+    expect(transferStatuses).toEqual([
+      { status: "CANCELLED", total: 1 },
+      { status: "DISPATCHED", total: 1 },
+      { status: "DRAFT", total: 1 },
+      { status: "RECEIVED", total: 1 },
+      { status: "REVERSED", total: 1 },
+    ]);
+
+    const assignmentStatuses = getSqlite()
+      .prepare(
+        "SELECT status, count(*) AS total FROM assignments GROUP BY status ORDER BY status",
+      )
+      .all();
+    expect(assignmentStatuses).toEqual([
+      { status: "OPEN", total: 1 },
+      { status: "PARTIALLY_RETURNED", total: 1 },
+      { status: "RETURNED", total: 1 },
+    ]);
+
+    expect(countRows("purchases")).toBe(2);
+    expect(countRows("expenditures")).toBe(2);
+    expect(countRows("assignment_returns")).toBe(2);
+    expect(countRows("adjustments")).toBe(1);
+    expect(countRows("assets")).toBe(7);
+    expect(countRows("stock_movements")).toBeGreaterThan(0);
+    expect(countRows("audit_logs")).toBeGreaterThan(0);
+
+    // Every balance equals its ledger sum and every assigned quantity equals
+    // the outstanding assignment total for that (base, equipment type).
+    const drift = getSqlite()
+      .prepare(
+        `SELECT b.base_id AS baseId,
+                b.on_hand_qty - COALESCE((
+                  SELECT SUM(m.quantity_delta) FROM stock_movements m
+                  WHERE m.base_id = b.base_id
+                    AND m.equipment_type_id = b.equipment_type_id
+                ), 0) AS onHandDiff,
+                b.assigned_qty - COALESCE((
+                  SELECT SUM(ai.quantity - ai.returned_qty - ai.expended_qty)
+                  FROM assignment_items ai
+                  JOIN assignments a ON a.id = ai.assignment_id
+                  WHERE a.base_id = b.base_id
+                    AND ai.equipment_type_id = b.equipment_type_id
+                ), 0) AS assignedDiff
+         FROM inventory_balances b`,
+      )
+      .all() as Array<{
+      baseId: string;
+      onHandDiff: number;
+      assignedDiff: number;
+    }>;
+    expect(drift.length).toBeGreaterThan(0);
+    for (const row of drift) {
+      expect({ baseId: row.baseId, onHandDiff: row.onHandDiff }).toEqual({
+        baseId: row.baseId,
+        onHandDiff: 0,
+      });
+      expect(row.assignedDiff).toBe(0);
+    }
+
+    // Conservation: on-hand + in-transit = purchases + adjustments
+    // - expenditures.
+    const totals = getSqlite()
+      .prepare(
+        `SELECT
+           (SELECT COALESCE(SUM(on_hand_qty), 0) FROM inventory_balances)
+             AS onHand,
+           (SELECT COALESCE(SUM(MAX(out_qty - in_qty, 0)), 0) FROM (
+              SELECT source_id, equipment_type_id,
+                     SUM(CASE WHEN kind = 'TRANSFER_OUT' THEN -quantity_delta
+                              ELSE 0 END) AS out_qty,
+                     SUM(CASE WHEN kind = 'TRANSFER_IN' THEN quantity_delta
+                              ELSE 0 END) AS in_qty
+              FROM stock_movements WHERE source_type = 'TRANSFER'
+              GROUP BY source_id, equipment_type_id
+            )) AS inTransit,
+           (SELECT COALESCE(SUM(quantity_delta), 0) FROM stock_movements
+             WHERE kind = 'PURCHASE') AS purchased,
+           (SELECT COALESCE(SUM(quantity_delta), 0) FROM stock_movements
+             WHERE kind = 'ADJUSTMENT') AS adjusted,
+           (SELECT COALESCE(SUM(-quantity_delta), 0) FROM stock_movements
+             WHERE kind = 'EXPENDITURE') AS expended`,
+      )
+      .get() as {
+      onHand: number;
+      inTransit: number;
+      purchased: number;
+      adjusted: number;
+      expended: number;
+    };
+    expect(totals.onHand + totals.inTransit).toBe(
+      totals.purchased + totals.adjusted - totals.expended,
+    );
+    expect(totals.inTransit).toBeGreaterThan(0);
+  });
+
+  it("is idempotent: a second run inserts nothing", async () => {
+    const before = allTableCounts();
+
+    const report = await seedDevelopmentDatabase({ nodeEnv: "test" });
+
+    expect(allTableCounts()).toEqual(before);
+    expect(report.reference).toEqual({
+      basesInserted: 0,
+      equipmentTypesInserted: 0,
+    });
+    expect(report.users.created).toEqual([]);
+    expect(report.dataset.created).toEqual([]);
   });
 });

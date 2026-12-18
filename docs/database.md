@@ -54,14 +54,29 @@ values are already validated by Zod and the service layer.
 
 | Command | Behavior |
 |---|---|
-| `pnpm seed` | Single entry point: always seeds reference data, then creates the first Admin only when `ADMIN_EMAIL`/`ADMIN_PASSWORD` are set. An existing Admin account is reported as skipped, not an error. |
-| `pnpm db:seed` | Inserts two example bases (`ALPHA`, `BRAVO`) and three equipment types with fixed IDs. Idempotent: existing rows are left untouched (`ON CONFLICT DO NOTHING`). Never updates or deletes. |
-| `pnpm seed:admin` | Creates the first Admin from `ADMIN_EMAIL`/`ADMIN_PASSWORD` using the same credential provisioning path as user administration. Refuses to run when an account with that email exists; it never resets a password. The password is hashed before the transaction and is never logged. |
+| `pnpm seed` | The one development seed: master data (bases, equipment types), one account per role and a representative transactional dataset. It refuses to run when `NODE_ENV=production`, and a second run inserts nothing. |
 
-`seed:admin` needs `DATABASE_PATH`, `BETTER_AUTH_SECRET` and both admin
-variables. Remove `ADMIN_EMAIL`/`ADMIN_PASSWORD` from the environment after
-seeding (LLD 02 §5.2). All three commands load `.env` when present
-(`--env-file-if-exists`), so explicit environment variables still win.
+`pnpm seed` loads `.env` when present (`--env-file-if-exists`), so explicit
+environment variables still win. It needs `DATABASE_PATH` and a migrated
+database: run `pnpm db:migrate` first.
+
+The seed is idempotent by construction. Reference rows use fixed IDs with
+`ON CONFLICT DO NOTHING`; users are matched by email and an existing account is
+never modified (its password is never reset); every dataset action carries a
+unique marker on its document (purchase reference, transfer/assignment notes,
+expenditure/adjustment reason) and is skipped when that marker exists. After a
+partial failure, a rerun finishes only the missing actions.
+
+The transactional dataset is posted through the real module services, so
+`stock_movements`, `inventory_balances`, `assets`, `audit_logs`, `purchases`,
+`transfers`, `assignments`, `expenditures` and `adjustments` all stay
+consistent. It covers purchases at both bases, every transfer status, every
+assignment status, expenditures from available and assigned stock, and one
+Admin adjustment.
+
+The three demo accounts share the development password documented in
+`README.md`. They are development-only; the password is hashed with Better
+Auth's hasher and is never logged or stored in plaintext.
 
 ## Backup and restore
 
