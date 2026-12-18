@@ -12,5 +12,9 @@ export default defineConfig({
     pool: "forks",
     setupFiles: ["./tests/setup/env.ts"],
     include: ["src/**/*.test.ts", "tests/**/*.test.ts"],
+    // Integration tests open real SQLite databases; 5s is tight when the
+    // whole suite runs with one worker per file.
+    testTimeout: 20_000,
+    hookTimeout: 20_000,
   },
 });
