@@ -65,6 +65,274 @@ type AdjustmentDialogProps = {
   defaultEquipmentTypeId?: string;
 };
 
+interface AdjustmentDraft {
+  baseId: string;
+  equipmentTypeId: string;
+  quantity: string;
+  reason: string;
+  assetId: string;
+}
+
+function validateAdjustment(
+  draft: AdjustmentDraft,
+  serialized: boolean,
+): FieldErrors {
+  const next: FieldErrors = {};
+  const delta = Number(draft.quantity);
+  const trimmedReason = draft.reason.trim();
+  if (!draft.baseId) next.baseId = "Choose a base.";
+  if (!draft.equipmentTypeId) {
+    next.equipmentTypeId = "Choose an equipment type.";
+  }
+  if (!Number.isInteger(delta) || delta === 0) {
+    next.quantity = "Enter a non-zero whole number.";
+  }
+  if (trimmedReason.length < 5 || trimmedReason.length > 500) {
+    next.reason = "Reason must be 5 to 500 characters.";
+  }
+  if (serialized && draft.assetId.trim().length === 0) {
+    next.assetId = "A serialized adjustment needs the asset ID.";
+  }
+  return next;
+}
+
+function focusFirstError(
+  next: FieldErrors,
+  getFieldId: (field: string) => string,
+) {
+  const order: Array<[keyof FieldErrors, string]> = [
+    ["baseId", getFieldId("baseId")],
+    ["equipmentTypeId", getFieldId("equipmentTypeId")],
+    ["quantity", getFieldId("quantity")],
+    ["reason", getFieldId("reason")],
+    ["assetId", getFieldId("assetId")],
+  ];
+  const first = order.find(([field]) => next[field] !== undefined);
+  if (first) {
+    requestAnimationFrame(() => {
+      document.getElementById(first[1])?.focus();
+    });
+  }
+}
+
+type SelectFieldProps = {
+  id: string;
+  labelId: string;
+  label: string;
+  placeholder: string;
+  value: string;
+  error?: string;
+  errorId: string;
+  options: readonly { id: string; label: string }[];
+  onChange: (value: string) => void;
+};
+
+function SelectField({
+  id,
+  labelId,
+  label,
+  placeholder,
+  value,
+  error,
+  errorId,
+  options,
+  onChange,
+}: SelectFieldProps) {
+  return (
+    <div className="space-y-1.5">
+      <span id={labelId} className="text-sm font-medium leading-none">
+        {label}
+      </span>
+      <Select value={value || undefined} onValueChange={onChange}>
+        <SelectTrigger
+          id={id}
+          className="h-11 w-full md:h-9"
+          aria-labelledby={labelId}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+        >
+          <SelectValue placeholder={placeholder} />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem key={option.id} value={option.id}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {error ? (
+        <p id={errorId} className="text-xs text-danger">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+type QuantityFieldProps = {
+  id: string;
+  helpId: string;
+  errorId: string;
+  unit: string;
+  value: string;
+  error?: string;
+  onChange: (value: string) => void;
+};
+
+function QuantityField({
+  id,
+  helpId,
+  errorId,
+  unit,
+  value,
+  error,
+  onChange,
+}: QuantityFieldProps) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>Quantity delta ({unit})</Label>
+      <Input
+        id={id}
+        name="quantityDelta"
+        type="number"
+        step={1}
+        inputMode="numeric"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder="e.g. -5 or 12"
+        className="h-11 md:h-9"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : helpId}
+      />
+      {error ? (
+        <p id={errorId} className="text-xs text-danger">
+          {error}
+        </p>
+      ) : (
+        <p id={helpId} className="text-xs text-ink-muted">
+          Positive adds stock; negative removes it. Assigned stock can never
+          exceed on-hand.
+        </p>
+      )}
+    </div>
+  );
+}
+
+type OccurredAtFieldProps = {
+  id: string;
+  helpId: string;
+  value: string;
+  onChange: (value: string) => void;
+};
+
+function OccurredAtField({
+  id,
+  helpId,
+  value,
+  onChange,
+}: OccurredAtFieldProps) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>Business date (optional)</Label>
+      <Input
+        id={id}
+        name="occurredAt"
+        type="date"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="h-11 md:h-9"
+        aria-describedby={helpId}
+      />
+      <p id={helpId} className="text-xs text-ink-muted">
+        Defaults to today (UTC). Future dates are rejected.
+      </p>
+    </div>
+  );
+}
+
+type AssetIdFieldProps = {
+  id: string;
+  errorId: string;
+  value: string;
+  error?: string;
+  onChange: (value: string) => void;
+};
+
+function AssetIdField({
+  id,
+  errorId,
+  value,
+  error,
+  onChange,
+}: AssetIdFieldProps) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>Asset ID</Label>
+      <Input
+        id={id}
+        name="assetId"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder="Serialized equipment requires an IN_STOCK asset"
+        className="h-11 md:h-9"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
+      />
+      {error ? (
+        <p id={errorId} className="text-xs text-danger">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+type ReasonFieldProps = {
+  id: string;
+  helpId: string;
+  errorId: string;
+  value: string;
+  error?: string;
+  onChange: (value: string) => void;
+};
+
+function ReasonField({
+  id,
+  helpId,
+  errorId,
+  value,
+  error,
+  onChange,
+}: ReasonFieldProps) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>Reason</Label>
+      <textarea
+        id={id}
+        name="reason"
+        rows={3}
+        maxLength={500}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder="What happened, and why the ledger changes"
+        className="min-h-24 w-full rounded-md border border-input bg-transparent px-2.5 py-2 text-base outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : helpId}
+      />
+      {error ? (
+        <p id={errorId} className="text-xs text-danger">
+          {error}
+        </p>
+      ) : (
+        <p id={helpId} className="text-xs text-ink-muted">
+          5 to 500 characters. The reason is stored with the adjustment.
+        </p>
+      )}
+    </div>
+  );
+}
+
 /**
  * Admin-only correction form. The API is the authority: the dialog only
  * pre-validates for a useful message, then accepts the server's balance.
@@ -88,7 +356,7 @@ export function AdjustmentDialog({
   const [occurredAt, setOccurredAt] = useState("");
   const [assetId, setAssetId] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
-  const idempotencyKey = useRef(newIdempotencyKey());
+  const idempotencyKey = useRef<string | null>(null);
 
   const fieldId = (field: string) => `${prefix}-${field}`;
   const errorId = (field: string) => `${prefix}-${field}-error`;
@@ -97,6 +365,12 @@ export function AdjustmentDialog({
   );
   const serialized = selectedEquipment?.trackingMode === "SERIALIZED";
   const unit = selectedEquipment?.unitOfMeasure ?? "units";
+  const noOptions = bases.length === 0 || equipmentTypes.length === 0;
+
+  function currentIdempotencyKey(): string {
+    idempotencyKey.current ??= newIdempotencyKey();
+    return idempotencyKey.current;
+  }
 
   function invalidateKey() {
     idempotencyKey.current = newIdempotencyKey();
@@ -122,48 +396,15 @@ export function AdjustmentDialog({
     if (next) setErrors({});
   }
 
-  function validate(): FieldErrors {
-    const next: FieldErrors = {};
-    const delta = Number(quantity);
-    const trimmedReason = reason.trim();
-    if (!baseId) next.baseId = "Choose a base.";
-    if (!equipmentTypeId) {
-      next.equipmentTypeId = "Choose an equipment type.";
-    }
-    if (!Number.isInteger(delta) || delta === 0) {
-      next.quantity = "Enter a non-zero whole number.";
-    }
-    if (trimmedReason.length < 5 || trimmedReason.length > 500) {
-      next.reason = "Reason must be 5 to 500 characters.";
-    }
-    if (serialized && assetId.trim().length === 0) {
-      next.assetId = "A serialized adjustment needs the asset ID.";
-    }
-    return next;
-  }
-
-  function focusFirstError(next: FieldErrors) {
-    const order: Array<[keyof FieldErrors, string]> = [
-      ["baseId", fieldId("baseId")],
-      ["equipmentTypeId", fieldId("equipmentTypeId")],
-      ["quantity", fieldId("quantity")],
-      ["reason", fieldId("reason")],
-      ["assetId", fieldId("assetId")],
-    ];
-    const first = order.find(([field]) => next[field] !== undefined);
-    if (first) {
-      requestAnimationFrame(() => {
-        document.getElementById(first[1])?.focus();
-      });
-    }
-  }
-
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const next = validate();
+    const next = validateAdjustment(
+      { baseId, equipmentTypeId, quantity, reason, assetId },
+      serialized,
+    );
     if (Object.keys(next).length > 0) {
       setErrors(next);
-      focusFirstError(next);
+      focusFirstError(next, fieldId);
       return;
     }
 
@@ -180,7 +421,7 @@ export function AdjustmentDialog({
           ...(occurredAt ? { occurredAt } : {}),
           ...(serialized && assetId.trim() ? { assetId: assetId.trim() } : {}),
         },
-        { headers: { "Idempotency-Key": idempotencyKey.current } },
+        { headers: { "Idempotency-Key": currentIdempotencyKey() } },
       );
       const baseLabel =
         bases.find((base) => base.id === baseId)?.label ?? "the base";
@@ -209,8 +450,6 @@ export function AdjustmentDialog({
     }
   }
 
-  const noOptions = bases.length === 0 || equipmentTypes.length === 0;
-
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
@@ -232,216 +471,85 @@ export function AdjustmentDialog({
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <span
-                id={fieldId("baseId-label")}
-                className="text-sm font-medium leading-none"
-              >
-                Base
-              </span>
-              <Select
-                value={baseId || undefined}
-                onValueChange={(value) => {
-                  setBaseId(value);
-                  invalidateKey();
-                }}
-              >
-                <SelectTrigger
-                  id={fieldId("baseId")}
-                  className="h-11 w-full md:h-9"
-                  aria-labelledby={fieldId("baseId-label")}
-                  aria-invalid={errors.baseId ? true : undefined}
-                  aria-describedby={
-                    errors.baseId ? errorId("baseId") : undefined
-                  }
-                >
-                  <SelectValue placeholder="Choose a base" />
-                </SelectTrigger>
-                <SelectContent>
-                  {bases.map((base) => (
-                    <SelectItem key={base.id} value={base.id}>
-                      {base.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {errors.baseId ? (
-                <p id={errorId("baseId")} className="text-xs text-danger">
-                  {errors.baseId}
-                </p>
-              ) : null}
-            </div>
-
-            <div className="space-y-1.5">
-              <span
-                id={fieldId("equipmentTypeId-label")}
-                className="text-sm font-medium leading-none"
-              >
-                Equipment
-              </span>
-              <Select
-                value={equipmentTypeId || undefined}
-                onValueChange={(value) => {
-                  setEquipmentTypeId(value);
-                  setAssetId("");
-                  invalidateKey();
-                }}
-              >
-                <SelectTrigger
-                  id={fieldId("equipmentTypeId")}
-                  className="h-11 w-full md:h-9"
-                  aria-labelledby={fieldId("equipmentTypeId-label")}
-                  aria-invalid={errors.equipmentTypeId ? true : undefined}
-                  aria-describedby={
-                    errors.equipmentTypeId
-                      ? errorId("equipmentTypeId")
-                      : undefined
-                  }
-                >
-                  <SelectValue placeholder="Choose equipment" />
-                </SelectTrigger>
-                <SelectContent>
-                  {equipmentTypes.map((equipment) => (
-                    <SelectItem key={equipment.id} value={equipment.id}>
-                      {equipment.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {errors.equipmentTypeId ? (
-                <p
-                  id={errorId("equipmentTypeId")}
-                  className="text-xs text-danger"
-                >
-                  {errors.equipmentTypeId}
-                </p>
-              ) : null}
-            </div>
+            <SelectField
+              id={fieldId("baseId")}
+              labelId={fieldId("baseId-label")}
+              label="Base"
+              placeholder="Choose a base"
+              value={baseId}
+              error={errors.baseId}
+              errorId={errorId("baseId")}
+              options={bases}
+              onChange={(value) => {
+                setBaseId(value);
+                invalidateKey();
+              }}
+            />
+            <SelectField
+              id={fieldId("equipmentTypeId")}
+              labelId={fieldId("equipmentTypeId-label")}
+              label="Equipment"
+              placeholder="Choose equipment"
+              value={equipmentTypeId}
+              error={errors.equipmentTypeId}
+              errorId={errorId("equipmentTypeId")}
+              options={equipmentTypes}
+              onChange={(value) => {
+                setEquipmentTypeId(value);
+                setAssetId("");
+                invalidateKey();
+              }}
+            />
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor={fieldId("quantity")}>
-                Quantity delta ({unit})
-              </Label>
-              <Input
-                id={fieldId("quantity")}
-                name="quantityDelta"
-                type="number"
-                step={1}
-                inputMode="numeric"
-                value={quantity}
-                onChange={(event) => {
-                  setQuantity(event.target.value);
-                  invalidateKey();
-                }}
-                placeholder="e.g. -5 or 12"
-                className="h-11 md:h-9"
-                aria-invalid={errors.quantity ? true : undefined}
-                aria-describedby={
-                  errors.quantity
-                    ? errorId("quantity")
-                    : `${prefix}-quantity-help`
-                }
-              />
-              {errors.quantity ? (
-                <p id={errorId("quantity")} className="text-xs text-danger">
-                  {errors.quantity}
-                </p>
-              ) : (
-                <p
-                  id={`${prefix}-quantity-help`}
-                  className="text-xs text-ink-muted"
-                >
-                  Positive adds stock; negative removes it. Assigned stock can
-                  never exceed on-hand.
-                </p>
-              )}
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor={fieldId("occurredAt")}>
-                Business date (optional)
-              </Label>
-              <Input
-                id={fieldId("occurredAt")}
-                name="occurredAt"
-                type="date"
-                value={occurredAt}
-                onChange={(event) => {
-                  setOccurredAt(event.target.value);
-                  invalidateKey();
-                }}
-                className="h-11 md:h-9"
-                aria-describedby={`${prefix}-occurred-help`}
-              />
-              <p
-                id={`${prefix}-occurred-help`}
-                className="text-xs text-ink-muted"
-              >
-                Defaults to today (UTC). Future dates are rejected.
-              </p>
-            </div>
+            <QuantityField
+              id={fieldId("quantity")}
+              helpId={`${prefix}-quantity-help`}
+              errorId={errorId("quantity")}
+              unit={unit}
+              value={quantity}
+              error={errors.quantity}
+              onChange={(value) => {
+                setQuantity(value);
+                invalidateKey();
+              }}
+            />
+            <OccurredAtField
+              id={fieldId("occurredAt")}
+              helpId={`${prefix}-occurred-help`}
+              value={occurredAt}
+              onChange={(value) => {
+                setOccurredAt(value);
+                invalidateKey();
+              }}
+            />
           </div>
 
           {serialized ? (
-            <div className="space-y-1.5">
-              <Label htmlFor={fieldId("assetId")}>Asset ID</Label>
-              <Input
-                id={fieldId("assetId")}
-                name="assetId"
-                value={assetId}
-                onChange={(event) => {
-                  setAssetId(event.target.value);
-                  invalidateKey();
-                }}
-                placeholder="Serialized equipment requires an IN_STOCK asset"
-                className="h-11 md:h-9"
-                aria-invalid={errors.assetId ? true : undefined}
-                aria-describedby={
-                  errors.assetId ? errorId("assetId") : undefined
-                }
-              />
-              {errors.assetId ? (
-                <p id={errorId("assetId")} className="text-xs text-danger">
-                  {errors.assetId}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-
-          <div className="space-y-1.5">
-            <Label htmlFor={fieldId("reason")}>Reason</Label>
-            <textarea
-              id={fieldId("reason")}
-              name="reason"
-              rows={3}
-              maxLength={500}
-              value={reason}
-              onChange={(event) => {
-                setReason(event.target.value);
+            <AssetIdField
+              id={fieldId("assetId")}
+              errorId={errorId("assetId")}
+              value={assetId}
+              error={errors.assetId}
+              onChange={(value) => {
+                setAssetId(value);
                 invalidateKey();
               }}
-              placeholder="What happened, and why the ledger changes"
-              className="min-h-24 w-full rounded-md border border-input bg-transparent px-2.5 py-2 text-base outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm"
-              aria-invalid={errors.reason ? true : undefined}
-              aria-describedby={
-                errors.reason ? errorId("reason") : `${prefix}-reason-help`
-              }
             />
-            {errors.reason ? (
-              <p id={errorId("reason")} className="text-xs text-danger">
-                {errors.reason}
-              </p>
-            ) : (
-              <p
-                id={`${prefix}-reason-help`}
-                className="text-xs text-ink-muted"
-              >
-                5 to 500 characters. The reason is stored with the adjustment.
-              </p>
-            )}
-          </div>
+          ) : null}
+
+          <ReasonField
+            id={fieldId("reason")}
+            helpId={`${prefix}-reason-help`}
+            errorId={errorId("reason")}
+            value={reason}
+            error={errors.reason}
+            onChange={(value) => {
+              setReason(value);
+              invalidateKey();
+            }}
+          />
 
           {errors.form ? (
             <Alert variant="destructive">

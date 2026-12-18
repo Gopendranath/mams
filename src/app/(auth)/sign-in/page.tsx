@@ -1,118 +1,48 @@
-"use client";
+import { redirect } from "next/navigation";
+import { getSession, toSessionUser } from "@/server/session";
+import { SignInForm } from "./sign-in-form";
 
-import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { authClient } from "@/lib/auth-client";
+/**
+ * Only app routes are valid post-sign-in targets. Same-origin alone is not
+ * enough: an attacker could still chain into privileged UI with any internal
+ * path. Keep this in sync with PROTECTED_PREFIXES in src/proxy.ts.
+ */
+const ALLOWED_NEXT_PREFIXES = [
+  "/dashboard",
+  "/inventory",
+  "/purchases",
+  "/transfers",
+  "/assignments",
+  "/expenditures",
+  "/admin",
+  "/audit",
+] as const;
 
-export default function SignInPage() {
-  const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError(null);
-    setPending(true);
-
-    const { error: signInError } = await authClient.signIn.email({
-      email,
-      password,
-    });
-
-    if (signInError) {
-      setPending(false);
-      setError(
-        signInError.message ?? "Sign-in failed. Check your credentials.",
-      );
-      return;
-    }
-
-    router.push("/dashboard");
-    router.refresh();
-  }
-
-  return (
-    <div className="w-full max-w-[26rem] rounded-xl bg-card p-6 shadow-card md:p-8">
-      <div className="mb-6 space-y-2">
-        <h1 className="font-heading text-display text-ink">Sign in</h1>
-        <p className="text-body text-ink-muted">
-          Use your base account to open the asset ledger.
-        </p>
-      </div>
-
-      <form
-        onSubmit={onSubmit}
-        className="space-y-5"
-        noValidate
-        aria-busy={pending}
-      >
-        {error ? (
-          <Alert variant="destructive" role="alert">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        ) : null}
-
-        <div className="space-y-2">
-          <Label htmlFor="email">Email</Label>
-          <Input
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="username"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            enterKeyHint="next"
-            required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder="officer@base.example"
-            className="h-11"
-          />
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="password">Password</Label>
-          <div className="relative">
-            <Input
-              id="password"
-              name="password"
-              type={showPassword ? "text" : "password"}
-              autoComplete="current-password"
-              enterKeyHint="done"
-              required
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              className="h-11 pr-20"
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="absolute inset-y-0 right-1 my-auto h-9"
-              aria-pressed={showPassword}
-              onClick={() => setShowPassword((visible) => !visible)}
-            >
-              {showPassword ? "Hide" : "Show"}
-            </Button>
-          </div>
-        </div>
-
-        <Button type="submit" className="h-11 w-full" disabled={pending}>
-          {pending ? "Signing in…" : "Sign in"}
-        </Button>
-      </form>
-
-      <p className="mt-5 text-xs text-ink-muted">
-        Locked out? Contact your base administrator.
-      </p>
-    </div>
+function safeNext(value: string | string[] | undefined): string | undefined {
+  const next = Array.isArray(value) ? value[0] : value;
+  if (!next?.startsWith("/") || next.startsWith("//")) return undefined;
+  const path = next.split(/[?#]/)[0];
+  const allowed = ALLOWED_NEXT_PREFIXES.some(
+    (prefix) => path === prefix || path.startsWith(`${prefix}/`),
   );
+  return allowed ? next : undefined;
+}
+
+/**
+ * A session cookie alone proves nothing (it can be stale or forged), so the
+ * redirect away from sign-in happens here, after the session is validated.
+ * The proxy must not bounce `/sign-in` on cookie presence: a stale cookie
+ * would loop `/dashboard` -> `/sign-in` -> `/dashboard` forever.
+ */
+export default async function SignInPage(props: PageProps<"/sign-in">) {
+  const [searchParams, session] = await Promise.all([
+    props.searchParams,
+    getSession(),
+  ]);
+  const user = session ? toSessionUser(session.user) : null;
+  const next = safeNext(searchParams.next);
+
+  if (user?.isActive) redirect(safeNext(next) ?? "/dashboard");
+
+  return <SignInForm next={next} />;
 }

@@ -3,7 +3,14 @@
 import { Loader2, Plus, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type RefObject,
+} from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -47,6 +54,8 @@ interface ApiPurchaseBody {
   id: string;
 }
 
+type LineTouchedField = "type" | "quantity" | "serials";
+
 const NEW_LINE_FIELDS: Pick<
   LineDraft,
   "equipmentTypeId" | "quantity" | "serials"
@@ -75,6 +84,387 @@ function issueLabel(control: string, lines: LineDraft[]): string {
   return "Field";
 }
 
+function lineTouchedControl(key: string, field: LineTouchedField): string {
+  if (field === "quantity") return controlIds.lineQuantity(key);
+  if (field === "serials") return controlIds.lineSerials(key);
+  return controlIds.lineType(key);
+}
+
+function buildPurchaseItems(
+  lines: LineDraft[],
+  equipmentById: ReadonlyMap<string, EquipmentOption>,
+) {
+  return lines.map((line) => {
+    const type = equipmentById.get(line.equipmentTypeId);
+    if (type?.trackingMode === "SERIALIZED") {
+      return {
+        equipmentTypeId: line.equipmentTypeId,
+        assetSerialNumbers: parseSerials(line.serials),
+      };
+    }
+    return {
+      equipmentTypeId: line.equipmentTypeId,
+      quantity: Number(line.quantity),
+    };
+  });
+}
+
+function mapFailureIssues(
+  status: number,
+  details: Record<string, unknown> | undefined,
+  lines: LineDraft[],
+): IssueMap {
+  if (status === 400) return mapServerIssues(details, lines);
+  if (status === 409) return mapConflictDetails(details, lines);
+  if (status === 404) {
+    return {
+      [controlIds.base]: "This base is not available to you. Choose another.",
+    };
+  }
+  return {};
+}
+
+function failureMessage(
+  status: number,
+  serverMessage: string | undefined,
+  mappedIssueCount: number,
+  clientOperationConflict: boolean,
+): string {
+  if (status === 403) return "You do not have permission to record purchases.";
+  if (clientOperationConflict) {
+    return "This submission was already processed. Check the purchases list before trying again.";
+  }
+  if (status === 409 && mappedIssueCount === 0) {
+    return "This purchase conflicts with existing data. Review the details and try again.";
+  }
+  if (status === 422) {
+    return "This attempt was already sent with different details. Review the form and submit again.";
+  }
+  if (status === 429) return "Too many requests. Wait a moment and try again.";
+  if (status >= 500) {
+    return "Something went wrong on the server. Your entries are kept - try again.";
+  }
+  return serverMessage ?? "The purchase could not be recorded.";
+}
+
+function PurchaseIssueSummary({
+  summaryRef,
+  issues,
+  formError,
+  showListLink,
+  lines,
+}: {
+  summaryRef: RefObject<HTMLDivElement | null>;
+  issues: Array<[string, string]>;
+  formError: string | null;
+  showListLink: boolean;
+  lines: LineDraft[];
+}) {
+  if (issues.length === 0 && !formError) return null;
+
+  return (
+    <div
+      ref={summaryRef}
+      tabIndex={-1}
+      role="alert"
+      className="rounded-xl border border-danger/30 bg-danger-soft/60 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/40"
+    >
+      <div className="flex items-start gap-2">
+        <TriangleAlert
+          className="mt-0.5 size-4 shrink-0 text-danger"
+          aria-hidden="true"
+        />
+        <div className="space-y-2">
+          <p className="text-sm font-semibold text-danger">
+            This purchase was not recorded
+          </p>
+          {formError ? (
+            <p className="text-xs text-danger">{formError}</p>
+          ) : null}
+          {showListLink ? (
+            <Link
+              href="/purchases"
+              className="inline-block text-xs font-medium text-danger underline underline-offset-2"
+            >
+              Open the purchases list
+            </Link>
+          ) : null}
+          {issues.length > 0 ? (
+            <ul className="list-disc space-y-1 pl-4 text-xs text-danger">
+              {issues.map(([control, message]) => (
+                <li key={control}>
+                  <a
+                    href={`#${control}`}
+                    className="underline underline-offset-2"
+                  >
+                    {issueLabel(control, lines)}: {message}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PurchaseDocumentFields({
+  bases,
+  today,
+  baseId,
+  purchaseDate,
+  reference,
+  issues,
+  onBaseChange,
+  onDateChange,
+  onReferenceChange,
+  onTouched,
+  onClearServerIssue,
+}: {
+  bases: BaseOption[];
+  today: string;
+  baseId: string;
+  purchaseDate: string;
+  reference: string;
+  issues: IssueMap;
+  onBaseChange: (value: string) => void;
+  onDateChange: (value: string) => void;
+  onReferenceChange: (value: string) => void;
+  onTouched: (control: string) => void;
+  onClearServerIssue: (control: string) => void;
+}) {
+  return (
+    <section
+      aria-labelledby="purchase-document-heading"
+      className="rounded-xl bg-card p-4 shadow-card md:p-6"
+    >
+      <h2
+        id="purchase-document-heading"
+        className="text-title font-semibold text-ink"
+      >
+        Document
+      </h2>
+      <p className="mt-0.5 text-xs text-ink-muted">
+        Where and when the stock arrived.
+      </p>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <Field
+          label="Base"
+          htmlFor={controlIds.base}
+          required
+          hint="Only bases in your scope are listed."
+          error={issues[controlIds.base]}
+        >
+          {(control) => (
+            <Select
+              value={baseId}
+              onValueChange={(value) => {
+                onBaseChange(value);
+                onClearServerIssue(controlIds.base);
+              }}
+              onOpenChange={(open) => {
+                if (!open) onTouched(controlIds.base);
+              }}
+              required={control.required}
+            >
+              <SelectTrigger
+                id={control.id}
+                aria-invalid={control["aria-invalid"]}
+                aria-describedby={control["aria-describedby"]}
+                className="h-11 w-full md:h-9"
+              >
+                <SelectValue placeholder="Select a base" />
+              </SelectTrigger>
+              <SelectContent>
+                {bases.map((base) => (
+                  <SelectItem key={base.id} value={base.id}>
+                    {base.code} · {base.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </Field>
+        <Field
+          label="Purchase date"
+          htmlFor={controlIds.date}
+          required
+          hint="UTC day; today or earlier."
+          error={issues[controlIds.date]}
+        >
+          {(control) => (
+            <Input
+              {...control}
+              type="date"
+              max={today}
+              value={purchaseDate}
+              onChange={(event) => {
+                onDateChange(event.target.value);
+                onClearServerIssue(controlIds.date);
+              }}
+              onBlur={() => onTouched(controlIds.date)}
+              className="h-11 md:h-9"
+            />
+          )}
+        </Field>
+        <Field
+          label="Reference"
+          htmlFor={controlIds.reference}
+          hint={`Optional supplier or PO reference, up to ${MAX_REFERENCE} characters.`}
+          error={issues[controlIds.reference]}
+          className="sm:col-span-2"
+        >
+          {(control) => (
+            <Input
+              {...control}
+              value={reference}
+              maxLength={MAX_REFERENCE}
+              placeholder="PO-2026-0142"
+              onChange={(event) => {
+                onReferenceChange(event.target.value);
+                onClearServerIssue(controlIds.reference);
+              }}
+              onBlur={() => onTouched(controlIds.reference)}
+              className="h-11 md:h-9"
+            />
+          )}
+        </Field>
+      </div>
+    </section>
+  );
+}
+
+function PurchaseLineRow({
+  line,
+  index,
+  lines,
+  equipmentTypes,
+  issues,
+  disabled,
+  onChange,
+  onRemove,
+  onTouched,
+}: {
+  line: LineDraft;
+  index: number;
+  lines: LineDraft[];
+  equipmentTypes: EquipmentOption[];
+  issues: IssueMap;
+  disabled: boolean;
+  onChange: (patch: Partial<LineDraft>) => void;
+  onRemove: () => void;
+  onTouched: (field: LineTouchedField) => void;
+}) {
+  return (
+    <PurchaseLineEditor
+      line={line}
+      index={index}
+      equipmentTypes={equipmentTypes}
+      unavailableTypeIds={
+        new Set(
+          lines
+            .filter((entry) => entry.key !== line.key)
+            .map((entry) => entry.equipmentTypeId)
+            .filter(Boolean),
+        )
+      }
+      issues={{
+        type: issues[controlIds.lineType(line.key)],
+        quantity: issues[controlIds.lineQuantity(line.key)],
+        serials: issues[controlIds.lineSerials(line.key)],
+      }}
+      canRemove={lines.length > 1}
+      disabled={disabled}
+      onChange={onChange}
+      onRemove={onRemove}
+      onTouched={onTouched}
+    />
+  );
+}
+
+function PurchaseLinesSection({
+  lines,
+  equipmentTypes,
+  issues,
+  pending,
+  onAddLine,
+  onUpdateLine,
+  onRemoveLine,
+  onLineTouched,
+}: {
+  lines: LineDraft[];
+  equipmentTypes: EquipmentOption[];
+  issues: IssueMap;
+  pending: boolean;
+  onAddLine: () => void;
+  onUpdateLine: (key: string, patch: Partial<LineDraft>) => void;
+  onRemoveLine: (key: string) => void;
+  onLineTouched: (key: string, field: LineTouchedField) => void;
+}) {
+  return (
+    <section
+      aria-labelledby="purchase-lines-heading"
+      className="rounded-xl bg-card p-4 shadow-card md:p-6"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2
+            id="purchase-lines-heading"
+            className="text-title font-semibold text-ink"
+          >
+            Lines
+          </h2>
+          <p className="mt-0.5 text-xs text-ink-muted">
+            One line per equipment type. Quantity-tracked items take a quantity;
+            serialized items take serial numbers.
+          </p>
+        </div>
+        <span className="shrink-0 font-mono text-xs tabular-nums text-ink-muted">
+          {lines.length}/{MAX_LINES}
+        </span>
+      </div>
+
+      <div className="mt-4 flex flex-col gap-4">
+        {lines.map((line, index) => (
+          <PurchaseLineRow
+            key={line.key}
+            line={line}
+            index={index}
+            lines={lines}
+            equipmentTypes={equipmentTypes}
+            issues={issues}
+            disabled={pending}
+            onChange={(patch) => onUpdateLine(line.key, patch)}
+            onRemove={() => onRemoveLine(line.key)}
+            onTouched={(field) => onLineTouched(line.key, field)}
+          />
+        ))}
+      </div>
+
+      {issues[controlIds.lines] ? (
+        <p
+          id={controlIds.lines}
+          className="mt-2 text-xs font-medium text-danger"
+        >
+          {issues[controlIds.lines]}
+        </p>
+      ) : null}
+
+      <Button
+        type="button"
+        variant="outline"
+        onClick={onAddLine}
+        disabled={lines.length >= MAX_LINES || pending}
+        className="mt-4 h-11 md:h-9"
+      >
+        <Plus aria-hidden="true" />
+        Add line
+      </Button>
+    </section>
+  );
+}
+
 /**
  * The purchase document form. Client validation mirrors LLD 05 for fast,
  * field-attached feedback; the server response remains authoritative for
@@ -90,7 +480,10 @@ export function PurchaseForm({
   const [baseId, setBaseId] = useState(
     bases.length === 1 ? (bases[0]?.id ?? "") : "",
   );
-  const [purchaseDate, setPurchaseDate] = useState(today);
+  const [purchaseDateOverride, setPurchaseDateOverride] = useState<
+    string | null
+  >(null);
+  const purchaseDate = purchaseDateOverride ?? today;
   const [reference, setReference] = useState("");
   const [lines, setLines] = useState<LineDraft[]>(() => [createLine(1)]);
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
@@ -182,17 +575,7 @@ export function PurchaseForm({
   function handleFailure(status: number, body: ApiErrorBody | null): void {
     const error = body?.error;
     const details = error?.details;
-    const mapped =
-      status === 400
-        ? mapServerIssues(details, lines)
-        : status === 409
-          ? mapConflictDetails(details, lines)
-          : status === 404
-            ? {
-                [controlIds.base]:
-                  "This base is not available to you. Choose another.",
-              }
-            : {};
+    const mapped = mapFailureIssues(status, details, lines);
 
     // A 4xx is a definitive answer: a retry with the same payload is not
     // idempotent-safe, so the next attempt gets a fresh key. Network errors
@@ -205,19 +588,12 @@ export function PurchaseForm({
     setServerIssues(mapped);
     setErrorShowsListLink(status === 409 || status === 422);
     setFormError(
-      status === 403
-        ? "You do not have permission to record purchases."
-        : clientOperationConflict
-          ? "This submission was already processed. Check the purchases list before trying again."
-          : status === 409 && Object.keys(mapped).length === 0
-            ? "This purchase conflicts with existing data. Review the details and try again."
-            : status === 422
-              ? "This attempt was already sent with different details. Review the form and submit again."
-              : status === 429
-                ? "Too many requests. Wait a moment and try again."
-                : status >= 500
-                  ? "Something went wrong on the server. Your entries are kept - try again."
-                  : (error?.message ?? "The purchase could not be recorded."),
+      failureMessage(
+        status,
+        error?.message,
+        Object.keys(mapped).length,
+        clientOperationConflict,
+      ),
     );
     focusSummary();
   }
@@ -245,19 +621,7 @@ export function PurchaseForm({
       baseId,
       purchaseDate,
       ...(reference.trim() ? { reference: reference.trim() } : {}),
-      items: lines.map((line) => {
-        const type = equipmentById.get(line.equipmentTypeId);
-        if (type?.trackingMode === "SERIALIZED") {
-          return {
-            equipmentTypeId: line.equipmentTypeId,
-            assetSerialNumbers: parseSerials(line.serials),
-          };
-        }
-        return {
-          equipmentTypeId: line.equipmentTypeId,
-          quantity: Number(line.quantity),
-        };
-      }),
+      items: buildPurchaseItems(lines, equipmentById),
     };
 
     if (idempotencyKey.current === null) {
@@ -321,229 +685,40 @@ export function PurchaseForm({
         </p>
       ) : null}
 
-      {summaryIssues.length > 0 || formError ? (
-        <div
-          ref={summaryRef}
-          tabIndex={-1}
-          role="alert"
-          className="rounded-xl border border-danger/30 bg-danger-soft/60 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/40"
-        >
-          <div className="flex items-start gap-2">
-            <TriangleAlert
-              className="mt-0.5 size-4 shrink-0 text-danger"
-              aria-hidden="true"
-            />
-            <div className="space-y-2">
-              <p className="text-sm font-semibold text-danger">
-                This purchase was not recorded
-              </p>
-              {formError ? (
-                <p className="text-xs text-danger">{formError}</p>
-              ) : null}
-              {errorShowsListLink ? (
-                <Link
-                  href="/purchases"
-                  className="inline-block text-xs font-medium text-danger underline underline-offset-2"
-                >
-                  Open the purchases list
-                </Link>
-              ) : null}
-              {summaryIssues.length > 0 ? (
-                <ul className="list-disc space-y-1 pl-4 text-xs text-danger">
-                  {summaryIssues.map(([control, message]) => (
-                    <li key={control}>
-                      <a
-                        href={`#${control}`}
-                        className="underline underline-offset-2"
-                      >
-                        {issueLabel(control, lines)}: {message}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </div>
-          </div>
-        </div>
-      ) : null}
+      <PurchaseIssueSummary
+        summaryRef={summaryRef}
+        issues={summaryIssues}
+        formError={formError}
+        showListLink={errorShowsListLink}
+        lines={lines}
+      />
 
-      <section
-        aria-labelledby="purchase-document-heading"
-        className="rounded-xl bg-card p-4 shadow-card md:p-6"
-      >
-        <h2
-          id="purchase-document-heading"
-          className="text-title font-semibold text-ink"
-        >
-          Document
-        </h2>
-        <p className="mt-0.5 text-xs text-ink-muted">
-          Where and when the stock arrived.
-        </p>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <Field
-            label="Base"
-            htmlFor={controlIds.base}
-            required
-            hint="Only bases in your scope are listed."
-            error={shownIssues[controlIds.base]}
-          >
-            {(control) => (
-              <Select
-                value={baseId}
-                onValueChange={(value) => {
-                  setBaseId(value);
-                  clearServerIssue(controlIds.base);
-                }}
-                onOpenChange={(open) => {
-                  if (!open) markTouched(controlIds.base);
-                }}
-                required={control.required}
-              >
-                <SelectTrigger
-                  id={control.id}
-                  aria-invalid={control["aria-invalid"]}
-                  aria-describedby={control["aria-describedby"]}
-                  className="h-11 w-full md:h-9"
-                >
-                  <SelectValue placeholder="Select a base" />
-                </SelectTrigger>
-                <SelectContent>
-                  {bases.map((base) => (
-                    <SelectItem key={base.id} value={base.id}>
-                      {base.code} · {base.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          </Field>
-          <Field
-            label="Purchase date"
-            htmlFor={controlIds.date}
-            required
-            hint="UTC day; today or earlier."
-            error={shownIssues[controlIds.date]}
-          >
-            {(control) => (
-              <Input
-                {...control}
-                type="date"
-                max={today}
-                value={purchaseDate}
-                onChange={(event) => {
-                  setPurchaseDate(event.target.value);
-                  clearServerIssue(controlIds.date);
-                }}
-                onBlur={() => markTouched(controlIds.date)}
-                className="h-11 md:h-9"
-              />
-            )}
-          </Field>
-          <Field
-            label="Reference"
-            htmlFor={controlIds.reference}
-            hint={`Optional supplier or PO reference, up to ${MAX_REFERENCE} characters.`}
-            error={shownIssues[controlIds.reference]}
-            className="sm:col-span-2"
-          >
-            {(control) => (
-              <Input
-                {...control}
-                value={reference}
-                maxLength={MAX_REFERENCE}
-                placeholder="PO-2026-0142"
-                onChange={(event) => {
-                  setReference(event.target.value);
-                  clearServerIssue(controlIds.reference);
-                }}
-                onBlur={() => markTouched(controlIds.reference)}
-                className="h-11 md:h-9"
-              />
-            )}
-          </Field>
-        </div>
-      </section>
+      <PurchaseDocumentFields
+        bases={bases}
+        today={today}
+        baseId={baseId}
+        purchaseDate={purchaseDate}
+        reference={reference}
+        issues={shownIssues}
+        onBaseChange={setBaseId}
+        onDateChange={setPurchaseDateOverride}
+        onReferenceChange={setReference}
+        onTouched={markTouched}
+        onClearServerIssue={clearServerIssue}
+      />
 
-      <section
-        aria-labelledby="purchase-lines-heading"
-        className="rounded-xl bg-card p-4 shadow-card md:p-6"
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2
-              id="purchase-lines-heading"
-              className="text-title font-semibold text-ink"
-            >
-              Lines
-            </h2>
-            <p className="mt-0.5 text-xs text-ink-muted">
-              One line per equipment type. Quantity-tracked items take a
-              quantity; serialized items take serial numbers.
-            </p>
-          </div>
-          <span className="shrink-0 font-mono text-xs tabular-nums text-ink-muted">
-            {lines.length}/{MAX_LINES}
-          </span>
-        </div>
-
-        <div className="mt-4 flex flex-col gap-4">
-          {lines.map((line, index) => (
-            <PurchaseLineEditor
-              key={line.key}
-              line={line}
-              index={index}
-              equipmentTypes={equipmentTypes}
-              unavailableTypeIds={
-                new Set(
-                  lines
-                    .filter((entry) => entry.key !== line.key)
-                    .map((entry) => entry.equipmentTypeId)
-                    .filter(Boolean),
-                )
-              }
-              issues={{
-                type: shownIssues[controlIds.lineType(line.key)],
-                quantity: shownIssues[controlIds.lineQuantity(line.key)],
-                serials: shownIssues[controlIds.lineSerials(line.key)],
-              }}
-              canRemove={lines.length > 1}
-              disabled={pending}
-              onChange={(patch) => updateLine(line.key, patch)}
-              onRemove={() => removeLine(line.key)}
-              onTouched={(field) =>
-                markTouched(
-                  field === "type"
-                    ? controlIds.lineType(line.key)
-                    : field === "quantity"
-                      ? controlIds.lineQuantity(line.key)
-                      : controlIds.lineSerials(line.key),
-                )
-              }
-            />
-          ))}
-        </div>
-
-        {shownIssues[controlIds.lines] ? (
-          <p
-            id={controlIds.lines}
-            className="mt-2 text-xs font-medium text-danger"
-          >
-            {shownIssues[controlIds.lines]}
-          </p>
-        ) : null}
-
-        <Button
-          type="button"
-          variant="outline"
-          onClick={addLine}
-          disabled={lines.length >= MAX_LINES || pending}
-          className="mt-4 h-11 md:h-9"
-        >
-          <Plus aria-hidden="true" />
-          Add line
-        </Button>
-      </section>
+      <PurchaseLinesSection
+        lines={lines}
+        equipmentTypes={equipmentTypes}
+        issues={shownIssues}
+        pending={pending}
+        onAddLine={addLine}
+        onUpdateLine={updateLine}
+        onRemoveLine={removeLine}
+        onLineTouched={(key, field) =>
+          markTouched(lineTouchedControl(key, field))
+        }
+      />
 
       <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-end gap-2 border-t border-line bg-paper/95 px-4 py-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
         <Button asChild variant="ghost" className="h-11 md:h-9">

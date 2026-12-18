@@ -6,7 +6,11 @@ import { type FilterControl, FilterBar } from "@/components/admin/filter-bar";
 import { humanizeEnum } from "@/components/admin/format";
 import { listBaseOptions } from "@/components/admin/base-options.server";
 import { Pagination } from "@/components/admin/pagination";
-import { toQueryObject } from "@/components/admin/search-params";
+import {
+  type RawSearchParams,
+  toQueryObject,
+} from "@/components/admin/search-params";
+import type { BaseOption } from "@/components/admin/types";
 import { AuditTable } from "@/components/audit/audit-table";
 import { DataTableShell } from "@/components/domain/data-table-shell";
 import { EmptyState } from "@/components/domain/empty-state";
@@ -14,6 +18,7 @@ import { PageHeader } from "@/components/domain/page-header";
 import { Button } from "@/components/ui/button";
 import { hasPermission } from "@/server/authorization/permissions";
 import { baseScopeFilter, inBaseScope } from "@/server/authorization/scope";
+import type { AuthContext } from "@/server/authorization/types";
 import { withReadTransaction } from "@/server/db/tx";
 import { toAuditLogDto } from "@/server/modules/audit/audit.mapper";
 import { findAuditLogPage } from "@/server/modules/audit/audit.repository";
@@ -33,73 +38,45 @@ const FALLBACK_QUERY: AuditQuery = {
   order: "desc",
 };
 
-export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
-  const ctx = await requirePageAuth();
-
-  if (!hasPermission(ctx.user.role, "audit:read")) {
-    return (
-      <div className="flex flex-col gap-8">
-        <PageHeader
-          title="Audit"
-          description="Every recorded action with its actor, timestamp and reference."
-        />
-        <AccessRestricted
-          title="Audit access is restricted"
-          description="Logistics officers cannot read the audit log. Administrators see every base; base commanders see the bases granted to them."
-        />
-      </div>
-    );
-  }
-
-  const raw = await searchParams;
+function resolveQuery(raw: RawSearchParams): AuditQuery {
   const parsed = auditQuerySchema.safeParse(toQueryObject(raw));
-  const query: AuditQuery = parsed.success ? parsed.data : FALLBACK_QUERY;
+  return parsed.success ? parsed.data : FALLBACK_QUERY;
+}
 
-  const bases = listBaseOptions(ctx);
-  const baseNames: Record<string, string> = {};
-  for (const base of bases) baseNames[base.id] = base.name;
+function baseNamesFor(bases: BaseOption[]): Record<string, string> {
+  const names: Record<string, string> = {};
+  for (const base of bases) names[base.id] = base.name;
+  return names;
+}
 
-  const baseAllowed =
-    query.baseId === undefined ||
-    (inBaseScope(ctx.scope, query.baseId) &&
-      bases.some((base) => base.id === query.baseId));
-
-  if (!baseAllowed) {
-    return (
-      <div className="flex flex-col gap-8">
-        <PageHeader title="Audit" description="Filtered audit history." />
-        <div className="rounded-xl bg-card p-6 shadow-card">
-          <EmptyState
-            icon={SearchX}
-            title="Base not found"
-            description="That base does not exist or is outside your scope, so no audit entries are shown."
-            action={
-              <Button asChild variant="outline">
-                <Link href="/audit">Clear the base filter</Link>
-              </Button>
-            }
-          />
-        </div>
-      </div>
-    );
-  }
-
-  const scope = baseScopeFilter(ctx);
-  const { rows, total } = withReadTransaction((tx) =>
-    findAuditLogPage(tx, query, scope),
+function isBaseAllowed(
+  ctx: AuthContext,
+  bases: BaseOption[],
+  baseId: string | undefined,
+): boolean {
+  return (
+    baseId === undefined ||
+    (inBaseScope(ctx.scope, baseId) && bases.some((base) => base.id === baseId))
   );
-  const entries = rows.map(toAuditLogDto);
+}
 
-  const filterValues = {
+function filterValuesFor(query: AuditQuery) {
+  return {
     baseId: query.baseId,
     actorId: query.actorId,
     action: query.action,
     entityType: query.entityType,
     from: query.from,
     to: query.to,
-    order: query.order,
+    // `desc` is the schema default and the "all" sentinel option ("Newest
+    // first") has no matching item for it, so a literal `desc` would leave the
+    // ORDER select blank. Only a non-default order needs to be carried.
+    order: query.order === "desc" ? undefined : query.order,
   };
-  const hasFilters = Boolean(
+}
+
+function hasActiveFilters(query: AuditQuery): boolean {
+  return Boolean(
     query.baseId ||
       query.actorId ||
       query.action ||
@@ -107,8 +84,10 @@ export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
       query.from ||
       query.to,
   );
+}
 
-  const controls: FilterControl[] = [
+function controlsFor(bases: BaseOption[]): FilterControl[] {
+  return [
     {
       kind: "select",
       name: "baseId",
@@ -155,6 +134,85 @@ export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
       options: [{ value: "asc", label: "Oldest first" }],
     },
   ];
+}
+
+function AuditAccessRestricted() {
+  return (
+    <div className="flex flex-col gap-8">
+      <PageHeader
+        title="Audit"
+        description="Every recorded action with its actor, timestamp and reference."
+      />
+      <AccessRestricted
+        title="Audit access is restricted"
+        description="Logistics officers cannot read the audit log. Administrators see every base; base commanders see the bases granted to them."
+      />
+    </div>
+  );
+}
+
+function AuditBaseUnavailable() {
+  return (
+    <div className="flex flex-col gap-8">
+      <PageHeader title="Audit" description="Filtered audit history." />
+      <div className="rounded-xl bg-card p-6 shadow-card">
+        <EmptyState
+          icon={SearchX}
+          title="Base not found"
+          description="That base does not exist or is outside your scope, so no audit entries are shown."
+          action={
+            <Button asChild variant="outline">
+              <Link href="/audit">Clear the base filter</Link>
+            </Button>
+          }
+        />
+      </div>
+    </div>
+  );
+}
+
+function AuditEmptyState({ hasFilters }: { hasFilters: boolean }) {
+  return (
+    <EmptyState
+      headingLevel={3}
+      icon={ScrollText}
+      title={hasFilters ? "No audit entries match" : "No audit entries yet"}
+      description={
+        hasFilters
+          ? "Try a different action, base or date range, or clear the filters."
+          : "Actions appear here as they are recorded. Nothing has been recorded in your scope yet."
+      }
+      action={
+        hasFilters ? (
+          <Button asChild variant="outline">
+            <Link href="/audit">Clear filters</Link>
+          </Button>
+        ) : undefined
+      }
+    />
+  );
+}
+
+export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
+  const ctx = await requirePageAuth();
+
+  if (!hasPermission(ctx.user.role, "audit:read")) {
+    return <AuditAccessRestricted />;
+  }
+
+  const query = resolveQuery(await searchParams);
+  const bases = listBaseOptions(ctx);
+
+  if (!isBaseAllowed(ctx, bases, query.baseId)) {
+    return <AuditBaseUnavailable />;
+  }
+
+  const { rows, total } = withReadTransaction((tx) =>
+    findAuditLogPage(tx, query, baseScopeFilter(ctx)),
+  );
+  const entries = rows.map(toAuditLogDto);
+  const filterValues = filterValuesFor(query);
+  const hasFilters = hasActiveFilters(query);
 
   return (
     <div className="flex flex-col gap-8">
@@ -172,7 +230,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
           <FilterBar
             basePath="/audit"
             values={filterValues}
-            controls={controls}
+            controls={controlsFor(bases)}
           />
         }
         footer={
@@ -186,29 +244,11 @@ export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
         }
         emptyState={
           entries.length === 0 ? (
-            <EmptyState
-              headingLevel={3}
-              icon={ScrollText}
-              title={
-                hasFilters ? "No audit entries match" : "No audit entries yet"
-              }
-              description={
-                hasFilters
-                  ? "Try a different action, base or date range, or clear the filters."
-                  : "Actions appear here as they are recorded. Nothing has been recorded in your scope yet."
-              }
-              action={
-                hasFilters ? (
-                  <Button asChild variant="outline">
-                    <Link href="/audit">Clear filters</Link>
-                  </Button>
-                ) : undefined
-              }
-            />
+            <AuditEmptyState hasFilters={hasFilters} />
           ) : undefined
         }
       >
-        <AuditTable entries={entries} baseNames={baseNames} />
+        <AuditTable entries={entries} baseNames={baseNamesFor(bases)} />
       </DataTableShell>
     </div>
   );

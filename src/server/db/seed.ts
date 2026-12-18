@@ -195,6 +195,8 @@ export interface ReferenceSeedResult {
 export interface UserSeedResult {
   created: string[];
   existing: string[];
+  /** The Admin account every dataset section runs as. */
+  admin: SeedUserRecord;
 }
 
 export interface DatasetSeedResult {
@@ -383,6 +385,21 @@ export async function seedDevelopmentUsers(
   const created: string[] = [];
   const existing: string[] = [];
 
+  // scrypt is CPU-bound: hash every missing account before its transaction
+  // opens (contract §10). The hashes are independent, so they run together and
+  // map back by email; account creation below keeps DEMO_USERS order.
+  const missingUsers = DEMO_USERS.filter(
+    (demo) => findUserIdByEmail(getDb(), demo.email) === undefined,
+  );
+  const passwordHashes = await Promise.all(
+    missingUsers.map(() => hashPassword(SEED_PASSWORD)),
+  );
+  const passwordHashByEmail = new Map(
+    missingUsers.map(
+      (demo, index) => [demo.email, passwordHashes[index]] as const,
+    ),
+  );
+
   for (const demo of DEMO_USERS) {
     const existingId = findUserIdByEmail(getDb(), demo.email);
     if (existingId) {
@@ -396,8 +413,10 @@ export async function seedDevelopmentUsers(
       continue;
     }
 
-    // scrypt is CPU-bound: hash before the transaction opens (contract §10).
-    const passwordHash = await hashPassword(SEED_PASSWORD);
+    const passwordHash = passwordHashByEmail.get(demo.email);
+    if (!passwordHash) {
+      throw new SeedError(`No password hash prepared for ${demo.email}.`);
+    }
     const inserted = withTransaction((tx) => {
       // Re-check under the write lock in case another process raced the seed.
       if (findUserIdByEmail(tx, demo.email)) return false;
@@ -436,7 +455,13 @@ export async function seedDevelopmentUsers(
     else existing.push(demo.email);
   }
 
-  return { created, existing };
+  const admin = findSeedUser("admin@mams.local");
+  if (!admin) {
+    throw new SeedError(
+      "admin@mams.local was not created. The Admin is first in DEMO_USERS; check seedDevelopmentUsers.",
+    );
+  }
+  return { created, existing, admin };
 }
 
 // ---------------------------------------------------------------------------
@@ -1047,14 +1072,9 @@ function seedAdjustment(context: DatasetContext): void {
  * The representative transactional dataset. Every write goes through the
  * owning module service; existence checks read the marker column directly.
  */
-export async function seedDemoDataset(): Promise<DatasetSeedResult> {
-  const admin = findSeedUser("admin@mams.local");
-  if (!admin) {
-    throw new SeedError(
-      "admin@mams.local is missing. Run the user section first.",
-    );
-  }
-
+export async function seedDemoDataset(
+  admin: SeedUserRecord,
+): Promise<DatasetSeedResult> {
   const log: ActionLog = { created: [], skipped: [] };
   const context: DatasetContext = {
     log,
@@ -1139,7 +1159,7 @@ export async function seedDevelopmentDatabase(
 
   const reference = seedReferenceData();
   const users = await seedDevelopmentUsers(nodeEnv);
-  const dataset = await seedDemoDataset();
+  const dataset = await seedDemoDataset(users.admin);
   return { reference, users, dataset };
 }
 

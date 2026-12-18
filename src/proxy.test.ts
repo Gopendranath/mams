@@ -36,10 +36,11 @@ describe("proxy (optimistic route protection)", () => {
     expect(response.headers.get("location")).toBeNull();
   });
 
-  it("sends a cookie-bearing visitor away from sign-in", () => {
+  it("never bounces a cookie-bearing visitor off sign-in", () => {
+    // A stale cookie would otherwise loop /dashboard -> /sign-in -> /dashboard.
+    // The sign-in page validates the session and redirects on its own.
     const response = proxy(request("/sign-in", FORGED));
-    const location = new URL(response.headers.get("location") ?? "");
-    expect(location.pathname).toBe("/dashboard");
+    expect(response.headers.get("location")).toBeNull();
   });
 
   it("matches pages but never /api routes", () => {

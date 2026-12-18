@@ -6,7 +6,10 @@ import { EquipmentFormDialog } from "@/components/admin/equipment-form-dialog";
 import { EquipmentTable } from "@/components/admin/equipment-table";
 import { type FilterControl, FilterBar } from "@/components/admin/filter-bar";
 import { Pagination } from "@/components/admin/pagination";
-import { toQueryObject } from "@/components/admin/search-params";
+import {
+  type RawSearchParams,
+  toQueryObject,
+} from "@/components/admin/search-params";
 import { DataTableShell } from "@/components/domain/data-table-shell";
 import { EmptyState } from "@/components/domain/empty-state";
 import { PageHeader } from "@/components/domain/page-header";
@@ -35,35 +38,44 @@ const CATEGORY_OPTIONS = [
   { value: "OTHER", label: "Other" },
 ] as const;
 
-export default async function EquipmentPage({
-  searchParams,
-}: PageProps<"/admin/equipment">) {
-  const ctx = await requirePageAuth();
+const FILTER_CONTROLS: FilterControl[] = [
+  { kind: "text", name: "q", label: "Search", placeholder: "Name" },
+  {
+    kind: "select",
+    name: "category",
+    label: "Category",
+    allLabel: "All categories",
+    options: [...CATEGORY_OPTIONS],
+  },
+  {
+    kind: "select",
+    name: "trackingMode",
+    label: "Tracking",
+    allLabel: "All modes",
+    options: [
+      { value: "QUANTITY", label: "Quantity" },
+      { value: "SERIALIZED", label: "Serialized" },
+    ],
+  },
+  {
+    kind: "select",
+    name: "isActive",
+    label: "Status",
+    allLabel: "All statuses",
+    options: [
+      { value: "true", label: "Active" },
+      { value: "false", label: "Inactive" },
+    ],
+  },
+];
 
-  if (!hasPermission(ctx.user.role, "equipment:read")) {
-    return (
-      <div className="flex flex-col gap-8">
-        <PageHeader
-          title="Equipment"
-          description="The equipment catalogue shared by every base."
-        />
-        <AccessRestricted
-          title="Equipment access required"
-          description="Your role cannot read the equipment catalog."
-        />
-      </div>
-    );
-  }
+function resolveQuery(raw: RawSearchParams): EquipmentTypeListQuery {
+  const parsed = equipmentTypeListQuerySchema.safeParse(toQueryObject(raw));
+  return parsed.success ? parsed.data : FALLBACK_QUERY;
+}
 
-  const raw = await searchParams;
-  const parsedQuery = equipmentTypeListQuerySchema.safeParse(
-    toQueryObject(raw),
-  );
-  const query = parsedQuery.success ? parsedQuery.data : FALLBACK_QUERY;
-  const page = getEquipmentTypeService().list(query);
-  const canManage = hasPermission(ctx.user.role, "equipment:manage");
-
-  const filterValues = {
+function filterValuesFor(query: EquipmentTypeListQuery) {
+  return {
     q: query.q,
     category: query.category,
     trackingMode: query.trackingMode,
@@ -71,43 +83,86 @@ export default async function EquipmentPage({
     sortBy: query.sortBy,
     sortDir: query.sortDir,
   };
-  const hasFilters = Boolean(
+}
+
+function hasActiveFilters(query: EquipmentTypeListQuery): boolean {
+  return Boolean(
     query.q ||
       query.category ||
       query.trackingMode ||
       query.isActive !== undefined,
   );
+}
 
-  const controls: FilterControl[] = [
-    { kind: "text", name: "q", label: "Search", placeholder: "Name" },
-    {
-      kind: "select",
-      name: "category",
-      label: "Category",
-      allLabel: "All categories",
-      options: [...CATEGORY_OPTIONS],
-    },
-    {
-      kind: "select",
-      name: "trackingMode",
-      label: "Tracking",
-      allLabel: "All modes",
-      options: [
-        { value: "QUANTITY", label: "Quantity" },
-        { value: "SERIALIZED", label: "Serialized" },
-      ],
-    },
-    {
-      kind: "select",
-      name: "isActive",
-      label: "Status",
-      allLabel: "All statuses",
-      options: [
-        { value: "true", label: "Active" },
-        { value: "false", label: "Inactive" },
-      ],
-    },
-  ];
+function EquipmentAccessRestricted() {
+  return (
+    <div className="flex flex-col gap-8">
+      <PageHeader
+        title="Equipment"
+        description="The equipment catalogue shared by every base."
+      />
+      <AccessRestricted
+        title="Equipment access required"
+        description="Your role cannot read the equipment catalog."
+      />
+    </div>
+  );
+}
+
+type EquipmentEmptyStateProps = {
+  hasFilters: boolean;
+  canManage: boolean;
+};
+
+function EquipmentEmptyState({
+  hasFilters,
+  canManage,
+}: EquipmentEmptyStateProps) {
+  if (hasFilters) {
+    return (
+      <EmptyState
+        headingLevel={3}
+        icon={Wrench}
+        title="No equipment matches these filters"
+        description="Try a different search, or clear the filters to see the whole catalog."
+        action={
+          <Button asChild variant="outline">
+            <Link href="/admin/equipment">Clear filters</Link>
+          </Button>
+        }
+      />
+    );
+  }
+
+  return (
+    <EmptyState
+      headingLevel={3}
+      icon={Wrench}
+      title="No equipment yet"
+      description={
+        canManage
+          ? "Create the first equipment type so purchases and transfers have something to move."
+          : "The catalog is empty. An administrator can add equipment types."
+      }
+      action={canManage ? <EquipmentFormDialog /> : undefined}
+    />
+  );
+}
+
+export default async function EquipmentPage({
+  searchParams,
+}: PageProps<"/admin/equipment">) {
+  const ctx = await requirePageAuth();
+
+  if (!hasPermission(ctx.user.role, "equipment:read")) {
+    return <EquipmentAccessRestricted />;
+  }
+
+  const query = resolveQuery(await searchParams);
+  const page = getEquipmentTypeService().list(query);
+  const canManage = hasPermission(ctx.user.role, "equipment:manage");
+  const filterValues = filterValuesFor(query);
+  const hasFilters = hasActiveFilters(query);
 
   return (
     <div className="flex flex-col gap-8">
@@ -126,7 +181,7 @@ export default async function EquipmentPage({
           <FilterBar
             basePath="/admin/equipment"
             values={filterValues}
-            controls={controls}
+            controls={FILTER_CONTROLS}
           />
         }
         footer={
@@ -140,30 +195,9 @@ export default async function EquipmentPage({
         }
         emptyState={
           page.items.length === 0 ? (
-            <EmptyState
-              headingLevel={3}
-              icon={Wrench}
-              title={
-                hasFilters
-                  ? "No equipment matches these filters"
-                  : "No equipment yet"
-              }
-              description={
-                hasFilters
-                  ? "Try a different search, or clear the filters to see the whole catalog."
-                  : canManage
-                    ? "Create the first equipment type so purchases and transfers have something to move."
-                    : "The catalog is empty. An administrator can add equipment types."
-              }
-              action={
-                hasFilters ? (
-                  <Button asChild variant="outline">
-                    <Link href="/admin/equipment">Clear filters</Link>
-                  </Button>
-                ) : canManage ? (
-                  <EquipmentFormDialog />
-                ) : undefined
-              }
+            <EquipmentEmptyState
+              hasFilters={hasFilters}
+              canManage={canManage}
             />
           ) : undefined
         }

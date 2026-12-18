@@ -80,9 +80,10 @@ export function BaseAccessDialog({
     }
   }
 
+  const grantedBaseIds = new Set(user.baseIds);
   const unchanged =
     selected.length === user.baseIds.length &&
-    selected.every((id) => user.baseIds.includes(id));
+    selected.every((id) => grantedBaseIds.has(id));
 
   return (
     <Dialog

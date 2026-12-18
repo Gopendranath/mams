@@ -4,11 +4,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Tooltip } from "radix-ui";
 import { cn } from "@/lib/utils";
-import { isNavItemActive, NAV_GROUPS } from "./nav-items";
+import { isNavItemActive, navGroupsFor } from "./nav-items";
 
 /** Tablet rail: icon links with a hover/focus tooltip and a text name. */
-export function NavRail() {
+export function NavRail({ role }: { role?: string | null }) {
   const pathname = usePathname();
+  const groups = navGroupsFor(role);
 
   return (
     <Tooltip.Provider delayDuration={200}>
@@ -16,7 +17,7 @@ export function NavRail() {
         aria-label="Primary"
         className="flex flex-col items-center gap-1 py-4"
       >
-        {NAV_GROUPS.map((group, groupIndex) => (
+        {groups.map((group, groupIndex) => (
           <div key={group.label} className="flex flex-col items-center gap-1">
             {groupIndex > 0 ? (
               <div aria-hidden="true" className="my-2 h-px w-8 bg-line" />

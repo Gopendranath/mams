@@ -2,7 +2,7 @@
 
 import { RotateCcw } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useEffectEvent, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -56,16 +56,21 @@ function TextFilter({
 }: TextFilterProps) {
   const id = `filter-${name}`;
   const [local, setLocal] = useState(value);
+  const [previousValue, setPreviousValue] = useState(value);
 
-  useEffect(() => {
+  // Reset the draft when the committed value changes, without an effect.
+  if (value !== previousValue) {
+    setPreviousValue(value);
     setLocal(value);
-  }, [value]);
+  }
+
+  const commit = useEffectEvent((next: string) => onCommit(next));
 
   useEffect(() => {
     if (local === value) return;
-    const timer = setTimeout(() => onCommit(local), 300);
+    const timer = setTimeout(() => commit(local), 300);
     return () => clearTimeout(timer);
-  }, [local, value, onCommit]);
+  }, [local, value]);
 
   return (
     <div className="min-w-44 space-y-1">
@@ -177,7 +182,18 @@ export function FilterBar({
               }
             >
               <SelectTrigger id={id} className="h-8 w-full">
-                <SelectValue placeholder={control.allLabel} />
+                {/*
+                  Radix only shows the placeholder for an empty value, and the
+                  trigger is always the "all" sentinel here, so the label is
+                  resolved from our own data instead of mounted items. Without
+                  this every select renders blank until it is opened once.
+                */}
+                <SelectValue placeholder={control.allLabel}>
+                  {value
+                    ? (control.options.find((option) => option.value === value)
+                        ?.label ?? value)
+                    : control.allLabel}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={ALL_VALUE}>{control.allLabel}</SelectItem>

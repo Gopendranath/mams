@@ -40,8 +40,8 @@ export async function requestJson<T>(
     body: JSON.stringify(body),
   });
 
-  const payload: unknown = await response.json().catch(() => null);
   if (!response.ok) {
+    const payload: unknown = await response.json().catch(() => null);
     const envelope = payload as ErrorEnvelope | null;
     const error = envelope?.error;
     throw new ApiRequestError(
@@ -55,7 +55,7 @@ export async function requestJson<T>(
     );
   }
 
-  return payload as T;
+  return (await response.json().catch(() => null)) as T;
 }
 
 export function errorMessage(error: unknown): string {

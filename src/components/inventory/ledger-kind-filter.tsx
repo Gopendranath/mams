@@ -1,11 +1,8 @@
 import Link from "next/link";
 import { withQuery } from "@/lib/search-params";
 import { cn } from "@/lib/utils";
-import {
-  MOVEMENT_KIND_LABELS,
-  MovementKindChip,
-  type MovementKind,
-} from "./movement-kind-chip";
+import { MovementKindChip } from "./movement-kind-chip";
+import { MOVEMENT_KIND_LABELS, type MovementKind } from "./movement-kind";
 
 const KINDS: MovementKind[] = [
   "PURCHASE",

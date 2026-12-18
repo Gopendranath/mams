@@ -3,24 +3,27 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { isNavItemActive, NAV_GROUPS } from "./nav-items";
+import { isNavItemActive, navGroupsFor } from "./nav-items";
 
 type NavListProps = {
+  role?: string | null;
   onNavigate?: () => void;
   showGroupLabels?: boolean;
   className?: string;
 };
 
 export function NavList({
+  role,
   onNavigate,
   showGroupLabels = true,
   className,
 }: NavListProps) {
   const pathname = usePathname();
+  const groups = navGroupsFor(role);
 
   return (
     <nav aria-label="Primary" className={cn("flex flex-col gap-6", className)}>
-      {NAV_GROUPS.map((group) => (
+      {groups.map((group) => (
         <div key={group.label}>
           <p
             className={cn(

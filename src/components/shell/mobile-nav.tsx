@@ -40,7 +40,7 @@ export function MobileNav({ role }: MobileNavProps) {
           <ContextChip role={role} className="w-fit" />
         </SheetHeader>
         <div className="flex-1 overflow-y-auto px-3 py-4">
-          <NavList onNavigate={() => setOpen(false)} />
+          <NavList role={role} onNavigate={() => setOpen(false)} />
         </div>
       </SheetContent>
     </Sheet>

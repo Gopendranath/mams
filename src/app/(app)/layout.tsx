@@ -30,7 +30,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         user={{ name: user.name, email: user.email, role: user.role }}
       />
       <div className="flex">
-        <AppSidebar />
+        <AppSidebar role={user.role} />
         <main
           id="main-content"
           tabIndex={-1}

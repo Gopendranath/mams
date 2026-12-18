@@ -74,22 +74,83 @@ type EquipmentFormDialogProps = {
   equipment?: EquipmentView;
 };
 
-/**
- * Create or edit a catalog entry. Tracking mode is fixed after creation
- * because changing it would reinterpret existing stock (LLD 03 DR-3).
- */
-export function EquipmentFormDialog({ equipment }: EquipmentFormDialogProps) {
-  const router = useRouter();
-  const uid = useId();
-  const isEdit = equipment !== undefined;
-  const ids = {
+type EquipmentFieldIds = {
+  name: string;
+  category: string;
+  tracking: string;
+  uom: string;
+  active: string;
+};
+
+function equipmentFieldIds(uid: string): EquipmentFieldIds {
+  return {
     name: `${uid}-name`,
     category: `${uid}-category`,
     tracking: `${uid}-tracking`,
     uom: `${uid}-uom`,
     active: `${uid}-active`,
   };
+}
 
+function focusInvalidEquipmentField(
+  errors: FieldErrors,
+  ids: EquipmentFieldIds,
+) {
+  const first = firstErrorField(errors, ["name", "unitOfMeasure"]);
+  if (!first) return;
+  const id = first === "unitOfMeasure" ? ids.uom : ids.name;
+  document.getElementById(id)?.focus();
+}
+
+function changedEquipmentFields(
+  data: {
+    name: string;
+    category: EquipmentCategoryValue;
+    unitOfMeasure: string;
+    isActive: boolean;
+  },
+  equipment: EquipmentView,
+): {
+  name?: string;
+  category?: EquipmentCategoryValue;
+  unitOfMeasure?: string;
+  isActive?: boolean;
+} {
+  const payload: {
+    name?: string;
+    category?: EquipmentCategoryValue;
+    unitOfMeasure?: string;
+    isActive?: boolean;
+  } = {};
+  if (data.name !== equipment.name) payload.name = data.name;
+  if (data.category !== equipment.category) payload.category = data.category;
+  if (data.unitOfMeasure !== equipment.unitOfMeasure) {
+    payload.unitOfMeasure = data.unitOfMeasure;
+  }
+  if (data.isActive !== equipment.isActive) payload.isActive = data.isActive;
+  return payload;
+}
+
+function applyEquipmentApiError(
+  error: unknown,
+  setFormError: (message: string) => void,
+  setErrors: (errors: FieldErrors) => void,
+) {
+  const details = error instanceof ApiRequestError ? error.details : undefined;
+  setFormError(errorMessage(error));
+  const next = fieldErrors(details);
+  const conflict = conflictField(details);
+  if (conflict && !next[conflict]) {
+    next[conflict] = "This name is already in use.";
+  }
+  setErrors(next);
+}
+
+function useEquipmentForm(
+  equipment: EquipmentView | undefined,
+  ids: EquipmentFieldIds,
+) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [name, setName] = useState(equipment?.name ?? "");
@@ -116,66 +177,50 @@ export function EquipmentFormDialog({ equipment }: EquipmentFormDialogProps) {
     setFormError(null);
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setFormError(null);
+  function handleOpenChange(next: boolean) {
+    if (pending) return;
+    setOpen(next);
+    if (!next) reset();
+  }
 
-    if (equipment) {
-      const parsed = equipmentEditFormSchema.safeParse({
-        name,
-        category,
-        unitOfMeasure,
-        isActive,
-      });
-      if (!parsed.success) {
-        const next = toFieldErrors(parsed.error);
-        setErrors(next);
-        const first = firstErrorField(next, ["name", "unitOfMeasure"]);
-        if (first) {
-          document.getElementById(ids[first as "name" | "uom"])?.focus();
-        }
-        return;
-      }
-
-      const payload: {
-        name?: string;
-        category?: EquipmentCategoryValue;
-        unitOfMeasure?: string;
-        isActive?: boolean;
-      } = {};
-      if (parsed.data.name !== equipment.name) payload.name = parsed.data.name;
-      if (parsed.data.category !== equipment.category) {
-        payload.category = parsed.data.category;
-      }
-      if (parsed.data.unitOfMeasure !== equipment.unitOfMeasure) {
-        payload.unitOfMeasure = parsed.data.unitOfMeasure;
-      }
-      if (parsed.data.isActive !== equipment.isActive) {
-        payload.isActive = parsed.data.isActive;
-      }
-      if (Object.keys(payload).length === 0) {
-        toast.info("No changes to save.");
-        return;
-      }
-
-      setPending(true);
-      try {
-        await requestJson(
-          `/api/v1/equipment-types/${equipment.id}`,
-          "PATCH",
-          payload,
-        );
-        toast.success(`Equipment ${parsed.data.name} updated.`);
-        setOpen(false);
-        router.refresh();
-      } catch (error) {
-        handleApiError(error);
-      } finally {
-        setPending(false);
-      }
-      return;
+  async function submitEdit(equipmentToEdit: EquipmentView): Promise<boolean> {
+    const parsed = equipmentEditFormSchema.safeParse({
+      name,
+      category,
+      unitOfMeasure,
+      isActive,
+    });
+    if (!parsed.success) {
+      const next = toFieldErrors(parsed.error);
+      setErrors(next);
+      focusInvalidEquipmentField(next, ids);
+      return false;
     }
 
+    const payload = changedEquipmentFields(parsed.data, equipmentToEdit);
+    if (Object.keys(payload).length === 0) {
+      toast.info("No changes to save.");
+      return false;
+    }
+
+    setPending(true);
+    try {
+      await requestJson(
+        `/api/v1/equipment-types/${equipmentToEdit.id}`,
+        "PATCH",
+        payload,
+      );
+      toast.success(`Equipment ${parsed.data.name} updated.`);
+      return true;
+    } catch (error) {
+      applyEquipmentApiError(error, setFormError, setErrors);
+      return false;
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function submitCreate(): Promise<boolean> {
     const parsed = equipmentCreateFormSchema.safeParse({
       name,
       category,
@@ -185,208 +230,351 @@ export function EquipmentFormDialog({ equipment }: EquipmentFormDialogProps) {
     if (!parsed.success) {
       const next = toFieldErrors(parsed.error);
       setErrors(next);
-      const first = firstErrorField(next, ["name", "unitOfMeasure"]);
-      if (first) {
-        document.getElementById(ids[first as "name" | "uom"])?.focus();
-      }
-      return;
+      focusInvalidEquipmentField(next, ids);
+      return false;
     }
 
     setPending(true);
     try {
       await requestJson("/api/v1/equipment-types", "POST", parsed.data);
       toast.success(`Equipment ${parsed.data.name} created.`);
-      setOpen(false);
-      reset();
-      router.refresh();
+      return true;
     } catch (error) {
-      handleApiError(error);
+      applyEquipmentApiError(error, setFormError, setErrors);
+      return false;
     } finally {
       setPending(false);
     }
   }
 
-  function handleApiError(error: unknown) {
-    const details =
-      error instanceof ApiRequestError ? error.details : undefined;
-    setFormError(errorMessage(error));
-    const next = fieldErrors(details);
-    const conflict = conflictField(details);
-    if (conflict && !next[conflict]) {
-      next[conflict] = "This name is already in use.";
-    }
-    setErrors(next);
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormError(null);
+    const saved = equipment
+      ? await submitEdit(equipment)
+      : await submitCreate();
+    if (!saved) return;
+    setOpen(false);
+    if (!equipment) reset();
+    router.refresh();
   }
 
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (pending) return;
-        setOpen(next);
-        if (!next) reset();
-      }}
-    >
+  return {
+    open,
+    handleOpenChange,
+    pending,
+    name,
+    setName,
+    category,
+    setCategory,
+    trackingMode,
+    setTrackingMode,
+    unitOfMeasure,
+    setUnitOfMeasure,
+    isActive,
+    setIsActive,
+    errors,
+    formError,
+    handleSubmit,
+  };
+}
+
+function EquipmentDialogTrigger({ equipment }: { equipment?: EquipmentView }) {
+  if (!equipment) {
+    return (
       <DialogTrigger asChild>
-        {equipment ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={`Edit ${equipment.name}`}
-          >
-            <Pencil aria-hidden="true" />
-            Edit
-          </Button>
-        ) : (
-          <Button>
-            <Plus aria-hidden="true" />
-            Create equipment
-          </Button>
-        )}
+        <Button>
+          <Plus aria-hidden="true" />
+          Create equipment
+        </Button>
       </DialogTrigger>
+    );
+  }
+  return (
+    <DialogTrigger asChild>
+      <Button variant="ghost" size="sm" aria-label={`Edit ${equipment.name}`}>
+        <Pencil aria-hidden="true" />
+        Edit
+      </Button>
+    </DialogTrigger>
+  );
+}
+
+function EquipmentDialogHeader({
+  equipment,
+  uid,
+}: {
+  equipment?: EquipmentView;
+  uid: string;
+}) {
+  return (
+    <DialogHeader>
+      <DialogTitle className="font-normal text-headline">
+        {equipment ? `Edit ${equipment.name}` : "Create equipment"}
+      </DialogTitle>
+      <DialogDescription id={`${uid}-description`}>
+        The catalog is shared by every base. Tracking mode is fixed once stock
+        exists.
+      </DialogDescription>
+    </DialogHeader>
+  );
+}
+
+function EquipmentFormAlert({
+  formError,
+  isEdit,
+}: {
+  formError: string | null;
+  isEdit: boolean;
+}) {
+  if (!formError) return null;
+  return (
+    <Alert variant="destructive">
+      <AlertTitle>
+        {isEdit
+          ? "Could not update the equipment"
+          : "Could not create the equipment"}
+      </AlertTitle>
+      <AlertDescription>{formError}</AlertDescription>
+    </Alert>
+  );
+}
+
+function EquipmentNameField({
+  ids,
+  name,
+  setName,
+  error,
+}: {
+  ids: EquipmentFieldIds;
+  name: string;
+  setName: (value: string) => void;
+  error?: string;
+}) {
+  return (
+    <FormField id={ids.name} label="Name" required error={error}>
+      <Input
+        id={ids.name}
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        autoComplete="off"
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? `${ids.name}-error` : undefined}
+      />
+    </FormField>
+  );
+}
+
+function EquipmentClassificationFields({
+  ids,
+  category,
+  setCategory,
+  trackingMode,
+  setTrackingMode,
+  isEdit,
+}: {
+  ids: EquipmentFieldIds;
+  category: EquipmentCategoryValue;
+  setCategory: (value: EquipmentCategoryValue) => void;
+  trackingMode: TrackingModeValue;
+  setTrackingMode: (value: TrackingModeValue) => void;
+  isEdit: boolean;
+}) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <FormField id={ids.category} label="Category">
+        <Select
+          value={category}
+          onValueChange={(value) =>
+            setCategory(value as EquipmentCategoryValue)
+          }
+        >
+          <SelectTrigger id={ids.category} className="h-9 w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {categoryValues.map((value) => (
+              <SelectItem key={value} value={value}>
+                {CATEGORY_LABELS[value]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </FormField>
+
+      <FormField
+        id={ids.tracking}
+        label="Tracking mode"
+        hint={
+          isEdit
+            ? "Fixed after creation."
+            : "Quantity counts units; serialized tracks each asset."
+        }
+      >
+        <Select
+          value={trackingMode}
+          onValueChange={(value) => setTrackingMode(value as TrackingModeValue)}
+          disabled={isEdit}
+        >
+          <SelectTrigger id={ids.tracking} className="h-9 w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {trackingModeValues.map((value) => (
+              <SelectItem key={value} value={value}>
+                {TRACKING_LABELS[value]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </FormField>
+    </div>
+  );
+}
+
+function EquipmentUomField({
+  ids,
+  unitOfMeasure,
+  setUnitOfMeasure,
+  error,
+}: {
+  ids: EquipmentFieldIds;
+  unitOfMeasure: string;
+  setUnitOfMeasure: (value: string) => void;
+  error?: string;
+}) {
+  return (
+    <FormField
+      id={ids.uom}
+      label="Unit of measure"
+      required
+      hint="An uppercase token such as UNIT, ROUND, MAGAZINE, KG or L."
+      error={error}
+    >
+      <SuggestionCombobox
+        id={ids.uom}
+        value={unitOfMeasure}
+        suggestions={UOM_SUGGESTIONS}
+        onChange={setUnitOfMeasure}
+        autoComplete="off"
+        spellCheck={false}
+        className="font-mono uppercase"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${ids.uom}-error` : `${ids.uom}-hint`}
+      />
+    </FormField>
+  );
+}
+
+function ActiveEquipmentField({
+  ids,
+  isActive,
+  setIsActive,
+}: {
+  ids: EquipmentFieldIds;
+  isActive: boolean;
+  setIsActive: (value: boolean) => void;
+}) {
+  return (
+    <div className="flex items-start gap-2.5 rounded-md border border-line px-3 py-2.5">
+      <input
+        id={ids.active}
+        type="checkbox"
+        checked={isActive}
+        onChange={(event) => setIsActive(event.target.checked)}
+        className="mt-0.5 size-4 accent-field"
+      />
+      <label htmlFor={ids.active} className="min-w-0 text-sm">
+        <span className="font-medium text-ink">Active equipment</span>
+        <span className="block text-xs text-ink-muted">
+          Inactive types keep history but accept no new line items.
+        </span>
+      </label>
+    </div>
+  );
+}
+
+function EquipmentDialogFooter({
+  pending,
+  isEdit,
+}: {
+  pending: boolean;
+  isEdit: boolean;
+}) {
+  const submitLabel = pending
+    ? "Saving…"
+    : isEdit
+      ? "Save changes"
+      : "Create equipment";
+  return (
+    <DialogFooter>
+      <DialogClose asChild>
+        <Button type="button" variant="outline" disabled={pending}>
+          Cancel
+        </Button>
+      </DialogClose>
+      <Button type="submit" disabled={pending}>
+        {submitLabel}
+      </Button>
+    </DialogFooter>
+  );
+}
+
+/**
+ * Create or edit a catalog entry. Tracking mode is fixed after creation
+ * because changing it would reinterpret existing stock (LLD 03 DR-3).
+ */
+export function EquipmentFormDialog({ equipment }: EquipmentFormDialogProps) {
+  const uid = useId();
+  const ids = equipmentFieldIds(uid);
+  const isEdit = equipment !== undefined;
+  const form = useEquipmentForm(equipment, ids);
+
+  return (
+    <Dialog open={form.open} onOpenChange={form.handleOpenChange}>
+      <EquipmentDialogTrigger equipment={equipment} />
       <DialogContent
-        showCloseButton={!pending}
+        showCloseButton={!form.pending}
         className="sm:max-w-lg"
         aria-describedby={`${uid}-description`}
       >
-        <DialogHeader>
-          <DialogTitle className="font-normal text-headline">
-            {equipment ? `Edit ${equipment.name}` : "Create equipment"}
-          </DialogTitle>
-          <DialogDescription id={`${uid}-description`}>
-            The catalog is shared by every base. Tracking mode is fixed once
-            stock exists.
-          </DialogDescription>
-        </DialogHeader>
+        <EquipmentDialogHeader equipment={equipment} uid={uid} />
 
-        <form onSubmit={handleSubmit} noValidate className="space-y-4">
-          {formError ? (
-            <Alert variant="destructive">
-              <AlertTitle>
-                {isEdit
-                  ? "Could not update the equipment"
-                  : "Could not create the equipment"}
-              </AlertTitle>
-              <AlertDescription>{formError}</AlertDescription>
-            </Alert>
-          ) : null}
+        <form onSubmit={form.handleSubmit} noValidate className="space-y-4">
+          <EquipmentFormAlert formError={form.formError} isEdit={isEdit} />
 
-          <FormField id={ids.name} label="Name" required error={errors.name}>
-            <Input
-              id={ids.name}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              autoComplete="off"
-              aria-invalid={Boolean(errors.name)}
-              aria-describedby={errors.name ? `${ids.name}-error` : undefined}
-            />
-          </FormField>
+          <EquipmentNameField
+            ids={ids}
+            name={form.name}
+            setName={form.setName}
+            error={form.errors.name}
+          />
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <FormField id={ids.category} label="Category">
-              <Select
-                value={category}
-                onValueChange={(value) =>
-                  setCategory(value as EquipmentCategoryValue)
-                }
-              >
-                <SelectTrigger id={ids.category} className="h-9 w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {categoryValues.map((value) => (
-                    <SelectItem key={value} value={value}>
-                      {CATEGORY_LABELS[value]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FormField>
+          <EquipmentClassificationFields
+            ids={ids}
+            category={form.category}
+            setCategory={form.setCategory}
+            trackingMode={form.trackingMode}
+            setTrackingMode={form.setTrackingMode}
+            isEdit={isEdit}
+          />
 
-            <FormField
-              id={ids.tracking}
-              label="Tracking mode"
-              hint={
-                isEdit
-                  ? "Fixed after creation."
-                  : "Quantity counts units; serialized tracks each asset."
-              }
-            >
-              <Select
-                value={trackingMode}
-                onValueChange={(value) =>
-                  setTrackingMode(value as TrackingModeValue)
-                }
-                disabled={isEdit}
-              >
-                <SelectTrigger id={ids.tracking} className="h-9 w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {trackingModeValues.map((value) => (
-                    <SelectItem key={value} value={value}>
-                      {TRACKING_LABELS[value]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FormField>
-          </div>
-
-          <FormField
-            id={ids.uom}
-            label="Unit of measure"
-            required
-            hint="An uppercase token such as UNIT, ROUND, MAGAZINE, KG or L."
-            error={errors.unitOfMeasure}
-          >
-            <SuggestionCombobox
-              id={ids.uom}
-              value={unitOfMeasure}
-              suggestions={UOM_SUGGESTIONS}
-              onChange={setUnitOfMeasure}
-              autoComplete="off"
-              spellCheck={false}
-              className="font-mono uppercase"
-              aria-invalid={errors.unitOfMeasure ? true : undefined}
-              aria-describedby={
-                errors.unitOfMeasure ? `${ids.uom}-error` : `${ids.uom}-hint`
-              }
-            />
-          </FormField>
+          <EquipmentUomField
+            ids={ids}
+            unitOfMeasure={form.unitOfMeasure}
+            setUnitOfMeasure={form.setUnitOfMeasure}
+            error={form.errors.unitOfMeasure}
+          />
 
           {isEdit ? (
-            <div className="flex items-start gap-2.5 rounded-md border border-line px-3 py-2.5">
-              <input
-                id={ids.active}
-                type="checkbox"
-                checked={isActive}
-                onChange={(event) => setIsActive(event.target.checked)}
-                className="mt-0.5 size-4 accent-field"
-              />
-              <label htmlFor={ids.active} className="min-w-0 text-sm">
-                <span className="font-medium text-ink">Active equipment</span>
-                <span className="block text-xs text-ink-muted">
-                  Inactive types keep history but accept no new line items.
-                </span>
-              </label>
-            </div>
+            <ActiveEquipmentField
+              ids={ids}
+              isActive={form.isActive}
+              setIsActive={form.setIsActive}
+            />
           ) : null}
 
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button type="button" variant="outline" disabled={pending}>
-                Cancel
-              </Button>
-            </DialogClose>
-            <Button type="submit" disabled={pending}>
-              {pending
-                ? "Saving…"
-                : isEdit
-                  ? "Save changes"
-                  : "Create equipment"}
-            </Button>
-          </DialogFooter>
+          <EquipmentDialogFooter pending={form.pending} isEdit={isEdit} />
         </form>
       </DialogContent>
     </Dialog>

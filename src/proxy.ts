@@ -38,10 +38,10 @@ export function proxy(request: NextRequest): NextResponse {
     return NextResponse.redirect(url);
   }
 
-  if (hasSessionCookie && pathname === "/sign-in") {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
-  }
-
+  // `/sign-in` is deliberately never redirected from here. Cookie presence is
+  // not proof of a valid session: a stale cookie would bounce between
+  // `/dashboard` and `/sign-in` forever. The sign-in page validates the
+  // session itself and redirects signed-in users.
   return NextResponse.next();
 }
 

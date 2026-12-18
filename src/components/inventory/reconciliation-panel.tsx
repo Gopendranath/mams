@@ -61,21 +61,38 @@ function toResult(report: ReconciliationReport): Result {
   };
 }
 
-function Figure({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3">
-      <dt className="text-ink-muted">{label}</dt>
-      <dd className="font-mono tabular-nums text-ink">{value}</dd>
-    </div>
-  );
+function notifyOutcome(
+  next: Result,
+  repair: boolean,
+  router: ReturnType<typeof useRouter>,
+) {
+  if (repair && next.repaired) {
+    toast.success(
+      next.blockedCount > 0
+        ? "Repair finished with blocked rows"
+        : "Balances repaired",
+      {
+        description:
+          next.blockedCount > 0
+            ? "Some rows stayed blocked because assigned stock would exceed on-hand. Review the summary below."
+            : "The balance projection was rewritten from the ledger. Review the summary below.",
+      },
+    );
+    router.refresh();
+    return;
+  }
+  if (next.ok) {
+    toast.success("Reconciliation passed", {
+      description: "The balances projection matches the ledger.",
+    });
+    return;
+  }
+  toast.warning("Reconciliation found drift", {
+    description: "Review the summary and repair only if the ledger is trusted.",
+  });
 }
 
-/**
- * Admin reconciliation: a check-only run first, then an explicit repair of
- * the projection when drift is found. The balances are never repaired
- * silently.
- */
-export function ReconciliationPanel() {
+function useReconciliation() {
   const router = useRouter();
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -91,29 +108,7 @@ export function ReconciliationPanel() {
       );
       const next = toResult(response.data);
       setResult(next);
-      if (repair && next.repaired) {
-        toast.success(
-          next.blockedCount > 0
-            ? "Repair finished with blocked rows"
-            : "Balances repaired",
-          {
-            description:
-              next.blockedCount > 0
-                ? "Some rows stayed blocked because assigned stock would exceed on-hand. Review the summary below."
-                : "The balance projection was rewritten from the ledger. Review the summary below.",
-          },
-        );
-        router.refresh();
-      } else if (next.ok) {
-        toast.success("Reconciliation passed", {
-          description: "The balances projection matches the ledger.",
-        });
-      } else {
-        toast.warning("Reconciliation found drift", {
-          description:
-            "Review the summary and repair only if the ledger is trusted.",
-        });
-      }
+      notifyOutcome(next, repair, router);
     } catch (caught) {
       setError(
         caught instanceof ApiRequestError
@@ -125,8 +120,153 @@ export function ReconciliationPanel() {
     }
   }
 
-  const canRepair =
-    result !== null && !result.repaired && result.driftCount > 0;
+  return { result, error, pending, run };
+}
+
+function Figure({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <dt className="text-ink-muted">{label}</dt>
+      <dd className="font-mono tabular-nums text-ink">{value}</dd>
+    </div>
+  );
+}
+
+function summaryTitle(result: Result): string {
+  if (result.repaired) {
+    return result.blockedCount > 0
+      ? "Repair finished with blocked rows"
+      : "Drift repaired";
+  }
+  return result.ok ? "Balances match the ledger" : "Drift found";
+}
+
+function resultFigures(
+  result: Result,
+): Array<{ label: string; value: string }> {
+  const figures = [
+    { label: "Rows checked", value: formatQuantity(result.rowsChecked) },
+    { label: "Balance drift", value: formatQuantity(result.driftCount) },
+  ];
+  if (result.repaired) {
+    figures.push(
+      { label: "Rows repaired", value: formatQuantity(result.repairedCount) },
+      { label: "Blocked", value: formatQuantity(result.blockedCount) },
+    );
+  }
+  figures.push(
+    { label: "Asset drift", value: formatQuantity(result.assetDriftCount) },
+    { label: "Conserved difference", value: formatQuantity(result.difference) },
+    { label: "On hand", value: formatQuantity(result.onHandTotal) },
+    { label: "In transit", value: formatQuantity(result.inTransitTotal) },
+    { label: "Conserved", value: formatQuantity(result.conservedTotal) },
+    {
+      label: "Expected conserved",
+      value: formatQuantity(result.expectedConservedTotal),
+    },
+  );
+  return figures;
+}
+
+function ReconciliationSummary({ result }: { result: Result }) {
+  const healthy = result.ok || (result.repaired && result.blockedCount === 0);
+
+  return (
+    <div
+      className={cn(
+        "flex gap-2 rounded-lg border px-2.5 py-2 text-sm",
+        healthy
+          ? "border-ok/40 bg-ok-soft text-ok"
+          : "border-warn/40 bg-warn-soft text-warn",
+      )}
+    >
+      {healthy ? (
+        <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      ) : (
+        <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      )}
+      <div className="min-w-0 space-y-1">
+        <p className="font-medium">{summaryTitle(result)}</p>
+        <dl className="grid gap-x-6 gap-y-1 text-xs sm:grid-cols-2">
+          {resultFigures(result).map((figure) => (
+            <Figure
+              key={figure.label}
+              label={figure.label}
+              value={figure.value}
+            />
+          ))}
+        </dl>
+        {result.assetDriftCount > 0 ? (
+          <p className="text-xs">
+            Asset drift is reported only. It needs a separate asset correction
+            and is not repaired by this action.
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function ReconciliationError({ error }: { error: string | null }) {
+  if (!error) return null;
+  return (
+    <Alert variant="destructive" className="mt-4">
+      <TriangleAlert aria-hidden="true" />
+      <AlertTitle>Reconciliation failed</AlertTitle>
+      <AlertDescription>{error}</AlertDescription>
+    </Alert>
+  );
+}
+
+function RepairControls({
+  result,
+  pending,
+  onRepair,
+}: {
+  result: Result | null;
+  pending: boolean;
+  onRepair: (repair: boolean) => void;
+}) {
+  if (!result || result.repaired || result.driftCount === 0) return null;
+
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-3">
+      <ConfirmDialog
+        trigger={
+          <Button variant="outline" className="h-11 md:h-9" disabled={pending}>
+            Repair balances
+          </Button>
+        }
+        title="Rewrite the balances projection?"
+        consequence="This rewrites inventory_balances from the ledger for every drifted row and cannot be undone from the UI. The ledger itself is never changed."
+        details={[
+          { label: "Scope", value: "All bases", mono: false },
+          { label: "Mode", value: "Repair", mono: false },
+          { label: "Writes", value: "inventory_balances", mono: false },
+          {
+            label: "Drift",
+            value: `${formatQuantity(result.driftCount)} rows`,
+          },
+        ]}
+        confirmLabel="Repair balances"
+        onConfirm={() => onRepair(true)}
+      />
+      <p className="text-xs text-ink-muted">
+        On-hand is always rebuilt from the ledger. Assigned stock is repaired
+        from the assignment totals; a row whose expected assigned exceeds
+        on-hand stays blocked.
+      </p>
+    </div>
+  );
+}
+
+/**
+ * Admin reconciliation: a check-only run first, then an explicit repair of
+ * the projection when drift is found. The balances are never repaired
+ * silently.
+ */
+export function ReconciliationPanel() {
+  const { result, error, pending, run } = useReconciliation();
 
   return (
     <section
@@ -171,138 +311,12 @@ export function ReconciliationPanel() {
       </div>
 
       <div aria-live="polite" className="mt-4 empty:mt-0">
-        {result ? (
-          <div
-            className={cn(
-              "flex gap-2 rounded-lg border px-2.5 py-2 text-sm",
-              result.ok || (result.repaired && result.blockedCount === 0)
-                ? "border-ok/40 bg-ok-soft text-ok"
-                : "border-warn/40 bg-warn-soft text-warn",
-            )}
-          >
-            {result.ok || (result.repaired && result.blockedCount === 0) ? (
-              <ShieldCheck
-                className="mt-0.5 size-4 shrink-0"
-                aria-hidden="true"
-              />
-            ) : (
-              <TriangleAlert
-                className="mt-0.5 size-4 shrink-0"
-                aria-hidden="true"
-              />
-            )}
-            <div className="min-w-0 space-y-1">
-              <p className="font-medium">
-                {result.repaired
-                  ? result.blockedCount > 0
-                    ? "Repair finished with blocked rows"
-                    : "Drift repaired"
-                  : result.ok
-                    ? "Balances match the ledger"
-                    : "Drift found"}
-              </p>
-              <dl className="grid gap-x-6 gap-y-1 text-xs sm:grid-cols-2">
-                <Figure
-                  label="Rows checked"
-                  value={formatQuantity(result.rowsChecked)}
-                />
-                <Figure
-                  label="Balance drift"
-                  value={formatQuantity(result.driftCount)}
-                />
-                {result.repaired ? (
-                  <Figure
-                    label="Rows repaired"
-                    value={formatQuantity(result.repairedCount)}
-                  />
-                ) : null}
-                {result.repaired ? (
-                  <Figure
-                    label="Blocked"
-                    value={formatQuantity(result.blockedCount)}
-                  />
-                ) : null}
-                <Figure
-                  label="Asset drift"
-                  value={formatQuantity(result.assetDriftCount)}
-                />
-                <Figure
-                  label="Conserved difference"
-                  value={formatQuantity(result.difference)}
-                />
-                <Figure
-                  label="On hand"
-                  value={formatQuantity(result.onHandTotal)}
-                />
-                <Figure
-                  label="In transit"
-                  value={formatQuantity(result.inTransitTotal)}
-                />
-                <Figure
-                  label="Conserved"
-                  value={formatQuantity(result.conservedTotal)}
-                />
-                <Figure
-                  label="Expected conserved"
-                  value={formatQuantity(result.expectedConservedTotal)}
-                />
-              </dl>
-              {result.assetDriftCount > 0 ? (
-                <p className="text-xs">
-                  Asset drift is reported only. It needs a separate asset
-                  correction and is not repaired by this action.
-                </p>
-              ) : null}
-            </div>
-          </div>
-        ) : null}
+        {result ? <ReconciliationSummary result={result} /> : null}
       </div>
 
-      {error ? (
-        <Alert variant="destructive" className="mt-4">
-          <TriangleAlert aria-hidden="true" />
-          <AlertTitle>Reconciliation failed</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : null}
+      <ReconciliationError error={error} />
 
-      {canRepair ? (
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <ConfirmDialog
-            trigger={
-              <Button
-                variant="outline"
-                className="h-11 md:h-9"
-                disabled={pending}
-              >
-                Repair balances
-              </Button>
-            }
-            title="Rewrite the balances projection?"
-            consequence="This rewrites inventory_balances from the ledger for every drifted row and cannot be undone from the UI. The ledger itself is never changed."
-            details={[
-              { label: "Scope", value: "All bases", mono: false },
-              { label: "Mode", value: "Repair", mono: false },
-              {
-                label: "Writes",
-                value: "inventory_balances",
-                mono: false,
-              },
-              {
-                label: "Drift",
-                value: `${formatQuantity(result?.driftCount ?? 0)} rows`,
-              },
-            ]}
-            confirmLabel="Repair balances"
-            onConfirm={() => run(true)}
-          />
-          <p className="text-xs text-ink-muted">
-            On-hand is always rebuilt from the ledger. Assigned stock is
-            repaired from the assignment totals; a row whose expected assigned
-            exceeds on-hand stays blocked.
-          </p>
-        </div>
-      ) : null}
+      <RepairControls result={result} pending={pending} onRepair={run} />
     </section>
   );
 }

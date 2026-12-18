@@ -207,8 +207,7 @@ function PurchaseLines({ purchase }: { purchase: PurchaseDetailDto }) {
 export default async function PurchaseDetailPage(
   props: PageProps<"/purchases/[id]">,
 ) {
-  const { id } = await props.params;
-  const auth = await requirePageAuth();
+  const [{ id }, auth] = await Promise.all([props.params, requirePageAuth()]);
 
   if (!hasPermission(auth.user.role, "purchase:read")) {
     return (

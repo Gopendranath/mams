@@ -2,6 +2,7 @@ import { AccountMenu } from "./account-menu";
 import { ContextChip } from "./context-chip";
 import { MobileNav } from "./mobile-nav";
 import { ProductMark } from "./product-mark";
+import { ThemeToggle } from "./theme-toggle";
 
 type AppTopBarProps = {
   user: {
@@ -17,6 +18,7 @@ export function AppTopBar({ user }: AppTopBarProps) {
       <MobileNav role={user.role} />
       <ProductMark href="/dashboard" />
       <div className="ml-auto flex items-center gap-2 md:gap-3">
+        <ThemeToggle />
         <ContextChip role={user.role} className="hidden sm:flex" />
         <AccountMenu user={user} />
       </div>

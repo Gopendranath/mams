@@ -31,6 +31,17 @@ export class ApiError extends Error {
   }
 }
 
+/** Reads a JSON body without letting an empty or malformed body reject. */
+async function readJson(response: Response): Promise<unknown> {
+  const text = await response.text();
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
 export async function apiRequest<T>(
   path: string,
   init: RequestInit = {},
@@ -46,18 +57,8 @@ export async function apiRequest<T>(
     credentials: "same-origin",
   });
 
-  const text = await response.text();
-  let json: unknown = null;
-  if (text) {
-    try {
-      json = JSON.parse(text);
-    } catch {
-      json = null;
-    }
-  }
-
   if (!response.ok) {
-    const payload = (json ?? {}) as ApiErrorPayload;
+    const payload = ((await readJson(response)) ?? {}) as ApiErrorPayload;
     throw new ApiError(
       payload.error?.message ?? `Request failed (${response.status}).`,
       response.status,
@@ -67,7 +68,7 @@ export async function apiRequest<T>(
     );
   }
 
-  return json as T;
+  return (await readJson(response)) as T;
 }
 
 /** One key per logical command; retries of the same payload replay it. */

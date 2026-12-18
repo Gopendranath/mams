@@ -21,6 +21,45 @@ export interface FilterOption {
 
 const ALL = "all";
 
+type FilterSelectProps = {
+  label: string;
+  labelId: string;
+  name: string;
+  defaultValue: string;
+  allLabel: string;
+  options: FilterOption[];
+};
+
+function FilterSelect({
+  label,
+  labelId,
+  name,
+  defaultValue,
+  allLabel,
+  options,
+}: FilterSelectProps) {
+  return (
+    <div className="space-y-1.5">
+      <span id={labelId} className="text-sm font-medium leading-none">
+        {label}
+      </span>
+      <Select name={name} defaultValue={defaultValue}>
+        <SelectTrigger aria-labelledby={labelId} className="h-11 w-full md:h-9">
+          <SelectValue placeholder={allLabel} />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL}>{allLabel}</SelectItem>
+          {options.map((option) => (
+            <SelectItem key={option.id} value={option.id}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
 type DashboardFilterBarProps = {
   bases: FilterOption[];
   equipmentTypes: FilterOption[];
@@ -112,54 +151,22 @@ export function DashboardFilterBar({
               className="h-11 md:h-9"
             />
           </div>
-          <div className="space-y-1.5">
-            <span id={baseLabelId} className="text-sm font-medium leading-none">
-              Base
-            </span>
-            <Select name="baseId" defaultValue={initial.baseId ?? ALL}>
-              <SelectTrigger
-                aria-labelledby={baseLabelId}
-                className="h-11 w-full md:h-9"
-              >
-                <SelectValue placeholder="All bases" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL}>All bases</SelectItem>
-                {bases.map((base) => (
-                  <SelectItem key={base.id} value={base.id}>
-                    {base.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <span
-              id={equipmentLabelId}
-              className="text-sm font-medium leading-none"
-            >
-              Equipment
-            </span>
-            <Select
-              name="equipmentTypeId"
-              defaultValue={initial.equipmentTypeId ?? ALL}
-            >
-              <SelectTrigger
-                aria-labelledby={equipmentLabelId}
-                className="h-11 w-full md:h-9"
-              >
-                <SelectValue placeholder="All equipment" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL}>All equipment</SelectItem>
-                {equipmentTypes.map((equipment) => (
-                  <SelectItem key={equipment.id} value={equipment.id}>
-                    {equipment.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <FilterSelect
+            label="Base"
+            labelId={baseLabelId}
+            name="baseId"
+            defaultValue={initial.baseId ?? ALL}
+            allLabel="All bases"
+            options={bases}
+          />
+          <FilterSelect
+            label="Equipment"
+            labelId={equipmentLabelId}
+            name="equipmentTypeId"
+            defaultValue={initial.equipmentTypeId ?? ALL}
+            allLabel="All equipment"
+            options={equipmentTypes}
+          />
           <div className="flex flex-wrap items-center gap-2">
             <Button type="submit" disabled={pending} className="h-11 md:h-9">
               {pending ? "Updating…" : "Apply filters"}

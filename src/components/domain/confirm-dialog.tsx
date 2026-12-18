@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactElement } from "react";
+import { useRef, useState, type ReactElement } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -47,14 +47,16 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
+  const requestIdRef = useRef(0);
 
   async function handleConfirm() {
+    const requestId = ++requestIdRef.current;
     setPending(true);
     try {
       await onConfirm?.();
-      setOpen(false);
+      if (requestIdRef.current === requestId) setOpen(false);
     } finally {
-      setPending(false);
+      if (requestIdRef.current === requestId) setPending(false);
     }
   }
 

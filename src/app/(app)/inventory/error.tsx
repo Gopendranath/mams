@@ -1,6 +1,7 @@
 "use client";
 
 import { TriangleAlert } from "lucide-react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
 export default function InventoryError({
@@ -32,7 +33,7 @@ export default function InventoryError({
       <div className="flex flex-wrap gap-2">
         <Button onClick={reset}>Try again</Button>
         <Button asChild variant="outline">
-          <a href="/inventory">Reload the page</a>
+          <Link href="/inventory">Reload the page</Link>
         </Button>
       </div>
     </div>

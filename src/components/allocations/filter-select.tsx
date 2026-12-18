@@ -42,7 +42,12 @@ export function FilterSelect({
       {submitted ? <input type="hidden" name={name} value={submitted} /> : null}
       <Select value={value} onValueChange={setValue}>
         <SelectTrigger id={id} className="h-11 w-full md:h-9">
-          <SelectValue placeholder={allLabel} />
+          <SelectValue placeholder={allLabel}>
+            {value === ALL_VALUE
+              ? allLabel
+              : (options.find((option) => option.value === value)?.label ??
+                value)}
+          </SelectValue>
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={ALL_VALUE}>{allLabel}</SelectItem>

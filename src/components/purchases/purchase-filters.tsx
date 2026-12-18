@@ -144,7 +144,12 @@ export function PurchaseFilters({
               id={`${prefix}-base`}
               className="h-11 w-full md:h-9 md:w-48"
             >
-              <SelectValue placeholder="All bases" />
+              <SelectValue placeholder="All bases">
+                {values.baseId
+                  ? (bases.find((base) => base.id === values.baseId)?.label ??
+                    values.baseId)
+                  : "All bases"}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={ALL_VALUE}>All bases</SelectItem>
@@ -170,7 +175,13 @@ export function PurchaseFilters({
               id={`${prefix}-equipment`}
               className="h-11 w-full md:h-9 md:w-48"
             >
-              <SelectValue placeholder="All equipment" />
+              <SelectValue placeholder="All equipment">
+                {values.equipmentTypeId
+                  ? (equipmentTypes.find(
+                      (type) => type.id === values.equipmentTypeId,
+                    )?.label ?? values.equipmentTypeId)
+                  : "All equipment"}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={ALL_VALUE}>All equipment</SelectItem>

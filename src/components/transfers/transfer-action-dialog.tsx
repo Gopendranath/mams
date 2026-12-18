@@ -114,54 +114,107 @@ function payloadFor(
   }
 }
 
+type IdempotencyKey = { key: string; fingerprint: string };
+
+function ensureIdempotencyKey(
+  keyRef: { current: IdempotencyKey | null },
+  fingerprint: string,
+): string {
+  if (keyRef.current?.fingerprint !== fingerprint) {
+    keyRef.current = { key: newIdempotencyKey(), fingerprint };
+  }
+  return keyRef.current.key;
+}
+
+function buildRequestHeaders(
+  action: TransferAction,
+  transferId: string,
+  payload: Record<string, string>,
+  keyRef: { current: IdempotencyKey | null },
+  requiresKey: boolean,
+): Record<string, string> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  if (!requiresKey) return headers;
+  const fingerprint = JSON.stringify({ action, id: transferId, payload });
+  headers["Idempotency-Key"] = ensureIdempotencyKey(keyRef, fingerprint);
+  return headers;
+}
+
+function describeRequestError(caught: unknown): {
+  message: string;
+  code?: string;
+} {
+  const requestId =
+    caught instanceof ApiError && caught.requestId
+      ? ` Request ID: ${caught.requestId}`
+      : "";
+  return {
+    message: `${describeApiError(caught)}${requestId}`,
+    code: caught instanceof ApiError ? caught.code : undefined,
+  };
+}
+
+function dateMinFor(
+  action: TransferAction,
+  transfer: TransferDetailDto,
+): string | undefined {
+  if (action === "DISPATCH") return transfer.createdAt.slice(0, 10);
+  if (action === "RECEIVE") return transfer.dispatchDate ?? undefined;
+  return undefined;
+}
+
+function validateReverseReason(reason: string): string | null {
+  const trimmed = reason.trim();
+  if (trimmed.length < 3 || trimmed.length > 500) {
+    return "Enter a reason between 3 and 500 characters.";
+  }
+  return null;
+}
+
 type TransferActionDialogProps = {
   action: TransferAction;
   transfer: TransferDetailDto;
   onClose: () => void;
 };
 
-/**
- * Confirmation for every lifecycle command. Restates the base, equipment and
- * quantities, keeps the dialog open while the server decides, and never
- * shows a new status before the response arrives.
- */
-export function TransferActionDialog({
-  action,
-  transfer,
-  onClose,
-}: TransferActionDialogProps) {
+function useTransferAction(
+  action: TransferAction,
+  transfer: TransferDetailDto,
+  onClose: () => void,
+) {
   const router = useRouter();
   const meta = ACTION_META[action];
   const [businessDate, setBusinessDate] = useState("");
   const [reason, setReason] = useState("");
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<{
-    message: string;
-    code?: string;
-  } | null>(null);
+  const [error, setError] = useState<{ message: string; code?: string } | null>(
+    null,
+  );
   const [reasonError, setReasonError] = useState<string | null>(null);
 
   // A key is generated per logical payload: a retry of the same request
   // replays the stored response instead of applying twice.
-  const keyRef = useRef<{ key: string; fingerprint: string } | null>(null);
-
-  const today = todayBusinessDate();
-  const base =
-    action === "RECEIVE" ? transfer.destinationBase : transfer.sourceBase;
-  const baseLabel = action === "RECEIVE" ? "Destination base" : "Source base";
+  const keyRef = useRef<IdempotencyKey | null>(null);
 
   function handleOpenChange(next: boolean) {
     if (pending) return;
     if (!next) onClose();
   }
 
+  function changeReason(value: string) {
+    setReason(value);
+    if (reasonError) setReasonError(null);
+  }
+
   async function handleConfirm() {
     setError(null);
 
     if (action === "REVERSE") {
-      const trimmed = reason.trim();
-      if (trimmed.length < 3 || trimmed.length > 500) {
-        setReasonError("Enter a reason between 3 and 500 characters.");
+      const problem = validateReverseReason(reason);
+      if (problem) {
+        setReasonError(problem);
         document.getElementById("transfer-action-reason")?.focus();
         return;
       }
@@ -169,17 +222,13 @@ export function TransferActionDialog({
     setReasonError(null);
 
     const payload = payloadFor(action, businessDate, reason);
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-    };
-
-    if (meta.requiresKey) {
-      const fingerprint = JSON.stringify({ action, id: transfer.id, payload });
-      if (keyRef.current?.fingerprint !== fingerprint) {
-        keyRef.current = { key: newIdempotencyKey(), fingerprint };
-      }
-      headers["Idempotency-Key"] = keyRef.current.key;
-    }
+    const headers = buildRequestHeaders(
+      action,
+      transfer.id,
+      payload,
+      keyRef,
+      meta.requiresKey,
+    );
 
     setPending(true);
     try {
@@ -193,183 +242,280 @@ export function TransferActionDialog({
       // Authoritative status and stock come only from this fresh server read.
       router.refresh();
     } catch (caught) {
-      const requestId =
-        caught instanceof ApiError && caught.requestId
-          ? ` Request ID: ${caught.requestId}`
-          : "";
-      setError({
-        message: `${describeApiError(caught)}${requestId}`,
-        code: caught instanceof ApiError ? caught.code : undefined,
-      });
+      setError(describeRequestError(caught));
     } finally {
       setPending(false);
     }
   }
 
-  const dateMin =
-    action === "DISPATCH"
-      ? transfer.createdAt.slice(0, 10)
-      : action === "RECEIVE"
-        ? (transfer.dispatchDate ?? undefined)
-        : undefined;
+  return {
+    meta,
+    businessDate,
+    setBusinessDate,
+    reason,
+    changeReason,
+    reasonError,
+    pending,
+    error,
+    handleOpenChange,
+    handleConfirm,
+  };
+}
+
+function TransferFacts({
+  action,
+  transfer,
+}: {
+  action: TransferAction;
+  transfer: TransferDetailDto;
+}) {
+  const base =
+    action === "RECEIVE" ? transfer.destinationBase : transfer.sourceBase;
+  const baseLabel = action === "RECEIVE" ? "Destination base" : "Source base";
 
   return (
-    <Dialog open onOpenChange={handleOpenChange}>
-      <DialogContent showCloseButton={!pending} className="sm:max-w-md">
+    <dl className="grid gap-2 rounded-md border border-line bg-surface-sunken/60 p-3 text-sm">
+      <div className="flex items-baseline justify-between gap-4">
+        <dt className="text-label font-semibold uppercase text-ink-muted">
+          {baseLabel}
+        </dt>
+        <dd className="text-right text-ink">
+          <span className="font-mono text-mono">{base.code}</span>{" "}
+          <span>{base.name}</span>
+        </dd>
+      </div>
+      {transfer.items.map((item) => (
+        <div
+          key={item.id}
+          className="flex items-baseline justify-between gap-4"
+        >
+          <dt className="text-label font-semibold uppercase text-ink-muted">
+            {item.equipmentTypeName}
+          </dt>
+          <dd className="text-right font-mono text-mono tabular-nums text-ink">
+            × {formatQuantity(item.quantity)}
+          </dd>
+        </div>
+      ))}
+      <div className="flex items-baseline justify-between gap-4 border-t border-line pt-2">
+        <dt className="text-label font-semibold uppercase text-ink-muted">
+          Total quantity
+        </dt>
+        <dd className="text-right font-mono text-mono font-medium tabular-nums text-ink">
+          {formatQuantity(transfer.totalQuantity)}
+        </dd>
+      </div>
+    </dl>
+  );
+}
+
+function BusinessDateField({
+  action,
+  transfer,
+  businessDate,
+  setBusinessDate,
+  pending,
+}: {
+  action: TransferAction;
+  transfer: TransferDetailDto;
+  businessDate: string;
+  setBusinessDate: (value: string) => void;
+  pending: boolean;
+}) {
+  if (action !== "DISPATCH" && action !== "RECEIVE") return null;
+
+  return (
+    <div className="grid gap-1.5">
+      <Label htmlFor="transfer-action-date">
+        Business date{" "}
+        <span className="font-normal text-ink-muted">(optional)</span>
+      </Label>
+      <Input
+        id="transfer-action-date"
+        type="date"
+        value={businessDate}
+        min={dateMinFor(action, transfer)}
+        max={todayBusinessDate()}
+        onChange={(event) => setBusinessDate(event.target.value)}
+        disabled={pending}
+        className="h-11 md:h-8"
+      />
+      <p className="text-xs text-ink-muted">
+        Defaults to today (UTC). Backdating is limited to the transfer dates
+        recorded above.
+      </p>
+    </div>
+  );
+}
+
+function ReasonField({
+  action,
+  reason,
+  onChange,
+  error,
+  pending,
+}: {
+  action: TransferAction;
+  reason: string;
+  onChange: (value: string) => void;
+  error: string | null;
+  pending: boolean;
+}) {
+  if (action !== "CANCEL" && action !== "REVERSE") return null;
+  const isRequired = action === "REVERSE";
+
+  return (
+    <div className="grid gap-1.5">
+      <Label htmlFor="transfer-action-reason">
+        Reason{" "}
+        <span className="font-normal text-ink-muted">
+          {isRequired ? "(required)" : "(optional)"}
+        </span>
+      </Label>
+      <textarea
+        id="transfer-action-reason"
+        rows={3}
+        maxLength={500}
+        value={reason}
+        onChange={(event) => onChange(event.target.value)}
+        disabled={pending}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? "transfer-action-reason-error" : undefined}
+        className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm"
+        placeholder={
+          isRequired
+            ? "Why is this shipment being reversed?"
+            : "Why is this draft being cancelled?"
+        }
+      />
+      {error ? (
+        <p id="transfer-action-reason-error" className="text-xs text-danger">
+          {error}
+        </p>
+      ) : (
+        <p className="text-xs text-ink-muted">
+          {isRequired
+            ? "The reason is stored in the audit trail (3-500 characters)."
+            : "The reason is stored in the audit trail when supplied."}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function ActionError({
+  error,
+}: {
+  error: { message: string; code?: string } | null;
+}) {
+  if (!error) return null;
+  return (
+    <Alert variant="destructive">
+      <AlertTitle>{error.code ? `${error.code}` : "Action failed"}</AlertTitle>
+      <AlertDescription>{error.message}</AlertDescription>
+    </Alert>
+  );
+}
+
+function ActionFooter({
+  meta,
+  pending,
+  onCancel,
+  onConfirm,
+}: {
+  meta: ActionMeta;
+  pending: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <DialogFooter>
+      <Button
+        type="button"
+        variant="outline"
+        onClick={onCancel}
+        disabled={pending}
+        className="h-11 md:h-8"
+      >
+        Cancel
+      </Button>
+      <Button
+        type="button"
+        onClick={onConfirm}
+        disabled={pending}
+        className={cn(
+          "h-11 text-white md:h-8",
+          meta.tone === "danger"
+            ? "bg-danger hover:bg-danger/90 focus-visible:ring-danger/40"
+            : "bg-signal hover:bg-signal/90 focus-visible:ring-signal/40",
+        )}
+      >
+        {pending ? (
+          <>
+            <Loader2
+              className="animate-spin motion-reduce:animate-none"
+              aria-hidden="true"
+            />
+            {meta.pending}
+          </>
+        ) : (
+          meta.confirm
+        )}
+      </Button>
+    </DialogFooter>
+  );
+}
+
+/**
+ * Confirmation for every lifecycle command. Restates the base, equipment and
+ * quantities, keeps the dialog open while the server decides, and never
+ * shows a new status before the response arrives.
+ */
+export function TransferActionDialog({
+  action,
+  transfer,
+  onClose,
+}: TransferActionDialogProps) {
+  const form = useTransferAction(action, transfer, onClose);
+
+  return (
+    <Dialog open onOpenChange={form.handleOpenChange}>
+      <DialogContent showCloseButton={!form.pending} className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="text-headline font-normal">
-            {meta.title}
+            {form.meta.title}
           </DialogTitle>
-          <DialogDescription>{meta.consequence}</DialogDescription>
+          <DialogDescription>{form.meta.consequence}</DialogDescription>
         </DialogHeader>
 
-        <dl className="grid gap-2 rounded-md border border-line bg-surface-sunken/60 p-3 text-sm">
-          <div className="flex items-baseline justify-between gap-4">
-            <dt className="text-label font-semibold uppercase text-ink-muted">
-              {baseLabel}
-            </dt>
-            <dd className="text-right text-ink">
-              <span className="font-mono text-mono">{base.code}</span>{" "}
-              <span>{base.name}</span>
-            </dd>
-          </div>
-          {transfer.items.map((item) => (
-            <div
-              key={item.id}
-              className="flex items-baseline justify-between gap-4"
-            >
-              <dt className="text-label font-semibold uppercase text-ink-muted">
-                {item.equipmentTypeName}
-              </dt>
-              <dd className="text-right font-mono text-mono tabular-nums text-ink">
-                × {formatQuantity(item.quantity)}
-              </dd>
-            </div>
-          ))}
-          <div className="flex items-baseline justify-between gap-4 border-t border-line pt-2">
-            <dt className="text-label font-semibold uppercase text-ink-muted">
-              Total quantity
-            </dt>
-            <dd className="text-right font-mono text-mono font-medium tabular-nums text-ink">
-              {formatQuantity(transfer.totalQuantity)}
-            </dd>
-          </div>
-        </dl>
+        <TransferFacts action={action} transfer={transfer} />
 
-        {action === "DISPATCH" || action === "RECEIVE" ? (
-          <div className="grid gap-1.5">
-            <Label htmlFor="transfer-action-date">
-              Business date{" "}
-              <span className="font-normal text-ink-muted">(optional)</span>
-            </Label>
-            <Input
-              id="transfer-action-date"
-              type="date"
-              value={businessDate}
-              min={dateMin}
-              max={today}
-              onChange={(event) => setBusinessDate(event.target.value)}
-              disabled={pending}
-              className="h-11 md:h-8"
-            />
-            <p className="text-xs text-ink-muted">
-              Defaults to today (UTC). Backdating is limited to the transfer
-              dates recorded above.
-            </p>
-          </div>
-        ) : null}
+        <BusinessDateField
+          action={action}
+          transfer={transfer}
+          businessDate={form.businessDate}
+          setBusinessDate={form.setBusinessDate}
+          pending={form.pending}
+        />
 
-        {action === "CANCEL" || action === "REVERSE" ? (
-          <div className="grid gap-1.5">
-            <Label htmlFor="transfer-action-reason">
-              Reason{" "}
-              <span className="font-normal text-ink-muted">
-                {action === "REVERSE" ? "(required)" : "(optional)"}
-              </span>
-            </Label>
-            <textarea
-              id="transfer-action-reason"
-              rows={3}
-              maxLength={500}
-              value={reason}
-              onChange={(event) => {
-                setReason(event.target.value);
-                if (reasonError) setReasonError(null);
-              }}
-              disabled={pending}
-              aria-invalid={reasonError ? true : undefined}
-              aria-describedby={
-                reasonError ? "transfer-action-reason-error" : undefined
-              }
-              className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm"
-              placeholder={
-                action === "REVERSE"
-                  ? "Why is this shipment being reversed?"
-                  : "Why is this draft being cancelled?"
-              }
-            />
-            {reasonError ? (
-              <p
-                id="transfer-action-reason-error"
-                className="text-xs text-danger"
-              >
-                {reasonError}
-              </p>
-            ) : (
-              <p className="text-xs text-ink-muted">
-                {action === "REVERSE"
-                  ? "The reason is stored in the audit trail (3-500 characters)."
-                  : "The reason is stored in the audit trail when supplied."}
-              </p>
-            )}
-          </div>
-        ) : null}
+        <ReasonField
+          action={action}
+          reason={form.reason}
+          onChange={form.changeReason}
+          error={form.reasonError}
+          pending={form.pending}
+        />
 
-        {error ? (
-          <Alert variant="destructive">
-            <AlertTitle>
-              {error.code ? `${error.code}` : "Action failed"}
-            </AlertTitle>
-            <AlertDescription>{error.message}</AlertDescription>
-          </Alert>
-        ) : null}
+        <ActionError error={form.error} />
 
-        <DialogFooter>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => handleOpenChange(false)}
-            disabled={pending}
-            className="h-11 md:h-8"
-          >
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            onClick={handleConfirm}
-            disabled={pending}
-            className={cn(
-              "h-11 text-white md:h-8",
-              meta.tone === "danger"
-                ? "bg-danger hover:bg-danger/90 focus-visible:ring-danger/40"
-                : "bg-signal hover:bg-signal/90 focus-visible:ring-signal/40",
-            )}
-          >
-            {pending ? (
-              <>
-                <Loader2
-                  className="animate-spin motion-reduce:animate-none"
-                  aria-hidden="true"
-                />
-                {meta.pending}
-              </>
-            ) : (
-              meta.confirm
-            )}
-          </Button>
-        </DialogFooter>
+        <ActionFooter
+          meta={form.meta}
+          pending={form.pending}
+          onCancel={() => form.handleOpenChange(false)}
+          onConfirm={form.handleConfirm}
+        />
         <span role="status" className="sr-only">
-          {pending ? meta.pending : ""}
+          {form.pending ? form.meta.pending : ""}
         </span>
       </DialogContent>
     </Dialog>
