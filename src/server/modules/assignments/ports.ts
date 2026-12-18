@@ -1,17 +1,14 @@
-import { eq } from "drizzle-orm";
-import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Tx } from "@/server/db/tx";
-import { bases, equipmentTypes } from "@/server/db/schema";
+import { getCatalogReader } from "@/server/modules/catalog";
 import type { TrackingMode } from "@/server/modules/inventory/types";
 
 /**
- * Local ports for dependencies that are not merged into this worktree yet.
- * Each block is the smallest shape LLD 07 consumes and is marked with the
- * module that will replace it. Do not grow these into full implementations.
+ * Ports that narrow merged modules to the smallest shape LLD 07 consumes.
+ * Each block names the owning module; none reimplements it.
  */
 
 // ---------------------------------------------------------------------------
-// TODO(merge): replace with LLD 03 bases and equipment catalog module.
+// LLD 03 (bases and equipment catalog): adapter over CatalogReader §6.2.
 // ---------------------------------------------------------------------------
 
 export interface EquipmentTypeView {
@@ -26,41 +23,16 @@ export interface CatalogPort {
   requireEquipmentType(tx: Tx, equipmentTypeId: string): EquipmentTypeView;
 }
 
-/** Read-only adapter over the merged catalog tables. Never writes them. */
+/** Read-only adapter over LLD 03's CatalogReader. Never writes. */
 export const catalogPort: CatalogPort = {
   requireActiveBase(tx, baseId) {
-    const row = tx
-      .select({ id: bases.id, isActive: bases.isActive })
-      .from(bases)
-      .where(eq(bases.id, baseId))
-      .get();
-    if (!row) {
-      throw new NotFoundError("Base not found.", { baseId });
-    }
-    if (!row.isActive) {
-      throw new ValidationError("Base is inactive.", { baseId });
-    }
+    getCatalogReader().requireActiveBase(tx, baseId);
   },
   requireEquipmentType(tx, equipmentTypeId) {
-    const row = tx
-      .select({
-        id: equipmentTypes.id,
-        trackingMode: equipmentTypes.trackingMode,
-        isActive: equipmentTypes.isActive,
-      })
-      .from(equipmentTypes)
-      .where(eq(equipmentTypes.id, equipmentTypeId))
-      .get();
-    if (!row) {
-      throw new NotFoundError("Equipment type not found.", {
-        equipmentTypeId,
-      });
-    }
-    if (!row.isActive) {
-      throw new ValidationError("Equipment type is inactive.", {
-        equipmentTypeId,
-      });
-    }
+    const row = getCatalogReader().requireActiveEquipmentType(
+      tx,
+      equipmentTypeId,
+    );
     return { id: row.id, trackingMode: row.trackingMode };
   },
 };

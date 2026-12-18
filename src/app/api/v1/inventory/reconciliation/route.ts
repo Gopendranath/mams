@@ -3,6 +3,7 @@ import { systemClock } from "@/lib/clock";
 import { apiRoute } from "@/lib/http";
 import { parseBody } from "@/lib/validation";
 import { withTransaction } from "@/server/db/tx";
+import { getExpectedAssignedTotals } from "@/server/modules/assignments/service";
 import { auditService } from "@/server/modules/audit/audit.service";
 import {
   createLocalAuthPort,
@@ -24,7 +25,13 @@ export const POST = apiRoute(async (req, ctx) => {
   });
 
   const report = withTransaction((tx) =>
-    service.reconcile(tx, { repair: body.repair, trigger: "MANUAL" }),
+    service.reconcile(tx, {
+      repair: body.repair,
+      trigger: "MANUAL",
+      // 07's outstanding totals are the expected assigned snapshot; the app
+      // layer composes both modules so inventory never imports assignments.
+      expectedAssigned: getExpectedAssignedTotals(tx),
+    }),
   );
   return metric(report);
 });

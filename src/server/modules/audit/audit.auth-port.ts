@@ -1,4 +1,3 @@
-import { eq } from "drizzle-orm";
 import { NotFoundError } from "@/lib/errors";
 import { requireAuth as requireAuthReal } from "@/server/session";
 import {
@@ -6,8 +5,8 @@ import {
   requirePermission as requirePermissionReal,
 } from "@/server/authorization/guards";
 import { baseScopeFilter as baseScopeFilterReal } from "@/server/authorization/scope";
-import { getDb } from "@/server/db";
-import { bases } from "@/server/db/schema";
+import { withReadTransaction } from "@/server/db/tx";
+import { getCatalogReader } from "@/server/modules/catalog";
 import type { Permission } from "@/server/authorization/permissions";
 import type {
   AuthContext,
@@ -38,14 +37,12 @@ export function requirePermission(
 
 export function requireBaseScope(ctx: AuthContext, baseId: string): void {
   requireBaseScopeReal(ctx, baseId);
-  // TODO(merge): replace with LLD 03 BaseService once it lands. The scope
-  // guard proves access, not existence; a base filter must 404 when unknown.
-  const exists = getDb()
-    .select({ id: bases.id })
-    .from(bases)
-    .where(eq(bases.id, baseId))
-    .get();
-  if (!exists) throw new NotFoundError();
+  // The scope guard proves access, not existence; a base filter must 404 when
+  // unknown. LLD 03's reader returns null for a missing row.
+  const base = withReadTransaction((tx) =>
+    getCatalogReader().getBase(tx, baseId),
+  );
+  if (!base) throw new NotFoundError();
 }
 
 export function baseScopeFilter(ctx: AuthContext): AuditScope {
