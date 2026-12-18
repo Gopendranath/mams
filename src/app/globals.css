@@ -250,3 +250,12 @@
     }
   }
 }
+
+/*
+ * Sonner loads its own stylesheet after ours, and its description colour
+ * washes out on the warm surface. Pin the AA pair explicitly.
+ */
+[data-sonner-toast] [data-description] {
+  color: var(--ink-secondary) !important;
+  opacity: 1 !important;
+}
