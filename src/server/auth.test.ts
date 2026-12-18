@@ -68,10 +68,10 @@ let auth: AuthModule["auth"];
 let storage: SecondaryStorage;
 
 describe("Better Auth secondary storage on Netlify Blobs", () => {
-  const originalNetlify = process.env.NETLIFY;
+  const originalBlobsContext = process.env.NETLIFY_BLOBS_CONTEXT;
 
   beforeAll(async () => {
-    process.env.NETLIFY = "true";
+    process.env.NETLIFY_BLOBS_CONTEXT = "test-context";
     vi.resetModules();
     ({ auth } = await import("@/server/auth"));
     const configured = auth.options.secondaryStorage;
@@ -80,8 +80,11 @@ describe("Better Auth secondary storage on Netlify Blobs", () => {
   });
 
   afterAll(() => {
-    if (originalNetlify === undefined) delete process.env.NETLIFY;
-    else process.env.NETLIFY = originalNetlify;
+    if (originalBlobsContext === undefined) {
+      delete process.env.NETLIFY_BLOBS_CONTEXT;
+    } else {
+      process.env.NETLIFY_BLOBS_CONTEXT = originalBlobsContext;
+    }
     vi.useRealTimers();
   });
 

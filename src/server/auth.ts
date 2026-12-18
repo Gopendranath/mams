@@ -130,8 +130,14 @@ function netlifyBlobSecondaryStorage() {
   };
 }
 
-const secondaryStorage =
-  process.env.NETLIFY === "true" ? netlifyBlobSecondaryStorage() : undefined;
+/**
+ * Netlify injects the Blobs context into functions as NETLIFY_BLOBS_CONTEXT
+ * (see @netlify/blobs). `NETLIFY=true` is a build-time variable only, so it
+ * cannot gate runtime storage.
+ */
+const secondaryStorage = process.env.NETLIFY_BLOBS_CONTEXT
+  ? netlifyBlobSecondaryStorage()
+  : undefined;
 
 /**
  * Revokes every cached session of a user in shared storage. The SQLite session
