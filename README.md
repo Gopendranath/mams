@@ -34,9 +34,12 @@ The local database lives at `./data/dev.db` (gitignored, WAL mode). Create a fir
 | `pnpm format` | Biome format |
 | `pnpm auth:generate` | Regenerate Better Auth's Drizzle schema after auth config changes |
 | `pnpm db:generate` | Generate a Drizzle migration from the schema |
+| `pnpm db:generate:custom --name <name>` | Write an empty migration for hand-written SQL (triggers, indexes) |
 | `pnpm db:migrate` | Apply pending migrations to `DATABASE_PATH` |
 | `pnpm db:check` | Validate migration history |
 | `pnpm db:studio` | Drizzle Studio |
+| `pnpm db:seed` | Seed reference data (bases, equipment types); idempotent |
+| `pnpm seed:admin` | Create the first Admin from `ADMIN_EMAIL`/`ADMIN_PASSWORD`; refuses if it exists |
 
 ## Structure
 
@@ -56,6 +59,7 @@ data/                  # local SQLite files (gitignored)
 
 ## Documentation
 
+- `docs/database.md` - migrations, append-only triggers, seeds, backup/restore
 - `HLD.md` - high-level architecture (full version: `HLD.full.md`)
 - `DESIGN.md` - design system and design-engineering parameters
 - `AGENTS.md` - repository rules for coding agents
