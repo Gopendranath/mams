@@ -3,9 +3,9 @@ import { InternalError } from "@/lib/errors";
 import { apiRoute } from "@/lib/http";
 import { parseBody } from "@/lib/validation";
 import { idempotent } from "@/server/modules/platform/idempotency/service";
+import { auditService } from "@/server/modules/audit/audit.service";
 import {
   createLocalAuthPort,
-  noopAuditSink,
   requestAuditContext,
 } from "@/server/modules/inventory/ports";
 import { getAdjustmentRow } from "@/server/modules/inventory/repository";
@@ -21,7 +21,7 @@ export const POST = apiRoute(async (req, ctx) => {
 
   const service = createInventoryService({
     clock: systemClock,
-    audit: noopAuditSink,
+    audit: auditService,
     auditContext: requestAuditContext(authCtx.user.id, ctx.requestId, req),
   });
 

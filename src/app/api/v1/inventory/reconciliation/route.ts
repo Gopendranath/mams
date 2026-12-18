@@ -3,9 +3,9 @@ import { systemClock } from "@/lib/clock";
 import { apiRoute } from "@/lib/http";
 import { parseBody } from "@/lib/validation";
 import { withTransaction } from "@/server/db/tx";
+import { auditService } from "@/server/modules/audit/audit.service";
 import {
   createLocalAuthPort,
-  noopAuditSink,
   requestAuditContext,
 } from "@/server/modules/inventory/ports";
 import { reconciliationSchema } from "@/server/modules/inventory/schema";
@@ -19,7 +19,7 @@ export const POST = apiRoute(async (req, ctx) => {
 
   const service = createInventoryService({
     clock: systemClock,
-    audit: noopAuditSink,
+    audit: auditService,
     auditContext: requestAuditContext(authCtx.user.id, ctx.requestId, req),
   });
 

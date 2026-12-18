@@ -1,14 +1,13 @@
 import { eq } from "drizzle-orm";
 import type { Role } from "@/lib/roles";
-import {
-  ForbiddenError,
-  NotFoundError,
-  UnauthenticatedError,
-} from "@/lib/errors";
-import { newRequestId } from "@/lib/ids";
+import { ForbiddenError, NotFoundError } from "@/lib/errors";
 import type { Tx } from "@/server/db/tx";
-import { getDb } from "@/server/db";
-import { bases, equipmentTypes, userBaseAccess } from "@/server/db/schema";
+import { bases, equipmentTypes } from "@/server/db/schema";
+import { hasPermission } from "@/server/authorization/permissions";
+import { inBaseScope } from "@/server/authorization/scope";
+import { requireAuth as requireAuthReal } from "@/server/session";
+import type { AuditContext } from "@/server/modules/audit/audit.types";
+import type { AuditService } from "@/server/modules/audit/audit.service";
 import type { TrackingMode } from "./types";
 
 /**
@@ -48,48 +47,20 @@ export interface AuthPort {
   ): { kind: "all" } | { kind: "in"; baseIds: string[] };
 }
 
-const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
-  ADMIN: new Set<Permission>([
-    "inventory:read",
-    "inventory:adjust",
-    "inventory:reconcile",
-  ]),
-  BASE_COMMANDER: new Set<Permission>(["inventory:read"]),
-  LOGISTICS_OFFICER: new Set<Permission>(["inventory:read"]),
-};
-
-function toRole(value: string | null | undefined): Role {
-  return value === "ADMIN" || value === "BASE_COMMANDER"
-    ? value
-    : "LOGISTICS_OFFICER";
-}
-
-async function resolveBaseScope(
-  userId: string,
-  role: Role,
-): Promise<BaseScope> {
-  if (role === "ADMIN") return { kind: "all" };
-  const rows = getDb()
-    .select({ baseId: userBaseAccess.baseId })
-    .from(userBaseAccess)
-    .where(eq(userBaseAccess.userId, userId))
-    .all();
-  return { kind: "bases", baseIds: new Set(rows.map((row) => row.baseId)) };
-}
-
+// Guard mechanics come from LLD 02; this port narrows them to inventory's needs.
 export function requirePermission(
   ctx: AuthContext,
   permission: Permission,
 ): void {
-  if (!ROLE_PERMISSIONS[ctx.user.role].has(permission)) {
+  if (!hasPermission(ctx.user.role, permission)) {
     throw new ForbiddenError(undefined, { permission });
   }
 }
 
 export function requireBaseScope(ctx: AuthContext, baseId: string): void {
-  if (ctx.scope.kind === "all") return;
-  if (ctx.scope.baseIds.has(baseId)) return;
-  throw new NotFoundError("Base not found.", { baseId });
+  if (!inBaseScope(ctx.scope, baseId)) {
+    throw new NotFoundError("Base not found.", { baseId });
+  }
 }
 
 export function baseScopeFilter(
@@ -102,15 +73,12 @@ export function baseScopeFilter(
 /** Local adapter over the merged session helper and `user_base_access`. */
 export function createLocalAuthPort(): AuthPort {
   return {
-    async requireAuth(_request, requestId) {
-      const { getSession } = await import("@/server/session");
-      const session = await getSession();
-      if (!session?.user) throw new UnauthenticatedError();
-      const role = toRole(session.user.role);
+    async requireAuth(request, requestId) {
+      const ctx = await requireAuthReal(request, requestId);
       return {
-        user: { id: session.user.id, role },
-        scope: await resolveBaseScope(session.user.id, role),
-        requestId: requestId ?? newRequestId(),
+        user: { id: ctx.user.id, role: ctx.user.role },
+        scope: ctx.scope,
+        requestId: ctx.requestId,
       };
     },
     requirePermission,
@@ -184,59 +152,20 @@ export const catalogReader: CatalogReader = {
 // TODO(merge): replace with LLD 09 audit logging module.
 // ---------------------------------------------------------------------------
 
-/** Only the actions inventory emits; LLD 09 owns the full catalog. */
-export type AuditAction = "ADJUSTMENT_POSTED" | "RECONCILIATION_RUN";
-
-export type AuditEntityType = "ADJUSTMENT" | "RECONCILIATION";
-
-export type JsonValue =
-  string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
-
-export type JsonSnapshot = { [key: string]: JsonValue };
-
-export interface AuditContext {
-  actorId: string | null;
-  correlationId: string;
-  ipAddress: string | null;
-  userAgent: string | null;
-}
-
-export interface AuditEvent {
-  actorId: string | null;
-  action: AuditAction;
-  entityType: AuditEntityType;
-  entityId: string;
-  baseId: string | null;
-  before: JsonSnapshot | null;
-  after: JsonSnapshot | null;
-  correlationId: string;
-  ipAddress: string | null;
-  userAgent: string | null;
-}
+// Audit types and storage are owned by LLD 09; inventory re-exports them.
+export type {
+  AuditAction,
+  AuditContext,
+  AuditEntityType,
+  AuditEvent,
+  JsonSnapshot,
+  JsonValue,
+} from "@/server/modules/audit/audit.types";
+export { buildAuditEvent } from "@/server/modules/audit/audit.service";
 
 /** LLD 09 `AuditService`: writes the row inside the caller's transaction. */
-export interface AuditSink {
-  record(tx: Tx, event: AuditEvent): void;
-}
-
-/** Alias matching the LLD 09 interface name. */
-export type AuditService = AuditSink;
-
-export function buildAuditEvent(
-  ctx: AuditContext,
-  fields: Pick<
-    AuditEvent,
-    "action" | "entityType" | "entityId" | "baseId" | "before" | "after"
-  >,
-): AuditEvent {
-  return {
-    actorId: ctx.actorId,
-    correlationId: ctx.correlationId,
-    ipAddress: ctx.ipAddress,
-    userAgent: ctx.userAgent,
-    ...fields,
-  };
-}
+export type AuditSink = AuditService;
+export type { AuditService };
 
 /** Context for jobs with no signed-in actor (nightly reconciliation). */
 export function systemAuditContext(requestId: string): AuditContext {
@@ -247,13 +176,6 @@ export function systemAuditContext(requestId: string): AuditContext {
     userAgent: null,
   };
 }
-
-/** No-op stand-in until LLD 09 is merged. Audit rows are not persisted. */
-export const noopAuditSink: AuditSink = {
-  record() {
-    // TODO(merge): replace with LLD 09 AuditService.
-  },
-};
 
 /** Request audit identity for a manual command. */
 export function requestAuditContext(
