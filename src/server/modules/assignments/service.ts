@@ -152,6 +152,22 @@ export function getOutstandingTotals(
 }
 
 /**
+ * Read model: outstanding totals in LLD 04's `expectedAssigned` shape
+ * (`{ baseId, equipmentTypeId, assignedQty }`). The app layer composes both
+ * modules; inventory never imports assignments directly.
+ */
+export function getExpectedAssignedTotals(
+  tx: Tx,
+  filter: { baseId?: string; equipmentTypeId?: string } = {},
+): Array<{ baseId: string; equipmentTypeId: string; assignedQty: number }> {
+  return getOutstandingTotals(tx, filter).map((row) => ({
+    baseId: row.baseId,
+    equipmentTypeId: row.equipmentTypeId,
+    assignedQty: row.outstandingQty,
+  }));
+}
+
+/**
  * Read model: historical assigned quantity as of an inclusive business date.
  * Exported for LLD 08 historical dashboards.
  */

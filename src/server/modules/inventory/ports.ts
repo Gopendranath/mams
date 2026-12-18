@@ -1,23 +1,21 @@
-import { eq } from "drizzle-orm";
 import type { Role } from "@/lib/roles";
 import { ForbiddenError, NotFoundError } from "@/lib/errors";
 import type { Tx } from "@/server/db/tx";
-import { bases, equipmentTypes } from "@/server/db/schema";
 import { hasPermission } from "@/server/authorization/permissions";
 import { inBaseScope } from "@/server/authorization/scope";
 import { requireAuth as requireAuthReal } from "@/server/session";
+import { getCatalogReader } from "@/server/modules/catalog";
 import type { AuditContext } from "@/server/modules/audit/audit.types";
 import type { AuditService } from "@/server/modules/audit/audit.service";
 import type { TrackingMode } from "./types";
 
 /**
- * Local ports for dependencies that are not merged into this worktree yet.
- * Each block is the smallest shape LLD 04 consumes, and each is marked with
- * the module that will replace it. Do not grow these into full implementations.
+ * Ports that narrow merged modules to the smallest shape LLD 04 consumes.
+ * Each block names the owning module; none reimplements it.
  */
 
 // ---------------------------------------------------------------------------
-// TODO(merge): replace with LLD 02 authentication and RBAC module.
+// LLD 02 (authentication and RBAC): local narrowing adapter.
 // ---------------------------------------------------------------------------
 
 export type BaseScope =
@@ -88,7 +86,7 @@ export function createLocalAuthPort(): AuthPort {
 }
 
 // ---------------------------------------------------------------------------
-// TODO(merge): replace with LLD 03 bases and equipment catalog module.
+// LLD 03 (bases and equipment catalog): adapter over CatalogReader §6.2.
 // ---------------------------------------------------------------------------
 
 export interface EquipmentTypeView {
@@ -110,19 +108,14 @@ export interface CatalogReader {
   getBase(tx: Tx, baseId: string): BaseView;
 }
 
-/** Read-only adapter over the merged catalog tables. Never writes them. */
+/**
+ * Read-only adapter over LLD 03's CatalogReader. Inventory callers expect a
+ * row and check `isActive` themselves; the reader returns null for missing
+ * rows, so this adapter maps null to NotFoundError without changing callers.
+ */
 export const catalogReader: CatalogReader = {
   getEquipmentType(tx, equipmentTypeId) {
-    const row = tx
-      .select({
-        id: equipmentTypes.id,
-        name: equipmentTypes.name,
-        trackingMode: equipmentTypes.trackingMode,
-        isActive: equipmentTypes.isActive,
-      })
-      .from(equipmentTypes)
-      .where(eq(equipmentTypes.id, equipmentTypeId))
-      .get();
+    const row = getCatalogReader().getEquipmentType(tx, equipmentTypeId);
     if (!row) {
       throw new NotFoundError("Equipment type not found.", {
         equipmentTypeId,
@@ -131,16 +124,7 @@ export const catalogReader: CatalogReader = {
     return row;
   },
   getBase(tx, baseId) {
-    const row = tx
-      .select({
-        id: bases.id,
-        code: bases.code,
-        name: bases.name,
-        isActive: bases.isActive,
-      })
-      .from(bases)
-      .where(eq(bases.id, baseId))
-      .get();
+    const row = getCatalogReader().getBase(tx, baseId);
     if (!row) {
       throw new NotFoundError("Base not found.", { baseId });
     }
@@ -149,7 +133,7 @@ export const catalogReader: CatalogReader = {
 };
 
 // ---------------------------------------------------------------------------
-// TODO(merge): replace with LLD 09 audit logging module.
+// LLD 09 (audit logging): re-exported types, no local implementation.
 // ---------------------------------------------------------------------------
 
 // Audit types and storage are owned by LLD 09; inventory re-exports them.

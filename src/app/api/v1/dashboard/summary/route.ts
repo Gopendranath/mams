@@ -8,8 +8,8 @@ import {
 } from "@/server/authorization/guards";
 import { requireAuth } from "@/server/session";
 import { auditService } from "@/server/modules/audit/audit.service";
+import { getAssignmentService } from "@/server/modules/assignments/service";
 import { createInventoryService } from "@/server/modules/inventory/service";
-import { createPendingAssignmentService } from "@/server/modules/dashboard/ports";
 import { dashboardQuerySchema } from "@/server/modules/dashboard/schema";
 import {
   createDashboardService,
@@ -25,8 +25,7 @@ export const GET = apiRoute(async (req, ctx) => {
 
   const service = createDashboardService({
     clock: systemClock,
-    // TODO(merge): replace with the LLD 07 AssignmentService.
-    assignment: createPendingAssignmentService(),
+    assignment: getAssignmentService(),
     inventory: createInventoryService({
       clock: systemClock,
       audit: auditService,

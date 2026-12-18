@@ -1,27 +1,24 @@
-import { eq, inArray } from "drizzle-orm";
-import { NotFoundError, ValidationError } from "@/lib/errors";
+import { inArray } from "drizzle-orm";
 import type { Tx } from "@/server/db/tx";
-import { bases, equipmentTypes, user } from "@/server/db/schema";
+import { user } from "@/server/db/schema";
+import { getCatalogReader } from "@/server/modules/catalog";
+import type { ActiveBase, BaseRow } from "@/server/modules/bases/types";
+import type {
+  ActiveEquipmentType,
+  EquipmentTypeRow,
+} from "@/server/modules/equipment-catalog/types";
 
 /**
- * Local ports for dependencies that are not merged into this worktree yet.
- * Each block is the smallest shape the Transfers module consumes and is
- * marked with the module that will replace it. Do not grow these into full
- * implementations.
+ * Ports for the Transfers module (LLD 06). The catalog is LLD 03's merged
+ * reader; the user directory stays a local read-only adapter because LLD 02
+ * exports no display-name directory.
  */
 
 // ---------------------------------------------------------------------------
-// TODO(merge): replace with LLD 03 bases and equipment catalog module
-// (`CatalogReader`, LLD 03 §6.2).
+// LLD 03 (bases and equipment catalog): CatalogReader §6.2.
 // ---------------------------------------------------------------------------
 
-export type BaseRow = typeof bases.$inferSelect;
-export type EquipmentTypeRow = typeof equipmentTypes.$inferSelect;
-export type ActiveBase = Pick<BaseRow, "id" | "code" | "name">;
-export type ActiveEquipmentType = Pick<
-  EquipmentTypeRow,
-  "id" | "name" | "category" | "trackingMode" | "unitOfMeasure"
->;
+export type { ActiveBase, ActiveEquipmentType, BaseRow, EquipmentTypeRow };
 
 /**
  * Minimal CatalogReader matching LLD 03 §6. `getBase` mirrors
@@ -44,69 +41,12 @@ export interface CatalogReader {
   ): ActiveEquipmentType;
 }
 
-/** Read-only adapter over the merged catalog tables. Never writes them. */
-export const catalogReader: CatalogReader = {
-  getBase(tx, baseId) {
-    return tx.select().from(bases).where(eq(bases.id, baseId)).get() ?? null;
-  },
-  getEquipmentType(tx, equipmentTypeId) {
-    return (
-      tx
-        .select()
-        .from(equipmentTypes)
-        .where(eq(equipmentTypes.id, equipmentTypeId))
-        .get() ?? null
-    );
-  },
-  getEquipmentTypes(tx, equipmentTypeIds) {
-    if (equipmentTypeIds.length === 0) return new Map();
-    const rows = tx
-      .select()
-      .from(equipmentTypes)
-      .where(inArray(equipmentTypes.id, [...equipmentTypeIds]))
-      .all();
-    return new Map(rows.map((row) => [row.id, row]));
-  },
-  requireActiveBase(tx, baseId) {
-    const row = catalogReader.getBase(tx, baseId);
-    if (!row) {
-      throw new NotFoundError("Base not found.", { baseId });
-    }
-    if (!row.isActive) {
-      throw new ValidationError("Base is inactive.", {
-        entity: "BASE",
-        id: baseId,
-        isActive: false,
-      });
-    }
-    return { id: row.id, code: row.code, name: row.name };
-  },
-  requireActiveEquipmentType(tx, equipmentTypeId) {
-    const row = catalogReader.getEquipmentType(tx, equipmentTypeId);
-    if (!row) {
-      throw new NotFoundError("Equipment type not found.", {
-        equipmentTypeId,
-      });
-    }
-    if (!row.isActive) {
-      throw new ValidationError("Equipment type is inactive.", {
-        entity: "EQUIPMENT_TYPE",
-        id: equipmentTypeId,
-        isActive: false,
-      });
-    }
-    return {
-      id: row.id,
-      name: row.name,
-      category: row.category,
-      trackingMode: row.trackingMode,
-      unitOfMeasure: row.unitOfMeasure,
-    };
-  },
-};
+export const catalogReader: CatalogReader = getCatalogReader();
 
 // ---------------------------------------------------------------------------
-// TODO(merge): replace with LLD 02 user directory for actor display names.
+// User display names: local read-only adapter over Better Auth's `user` table.
+// LLD 02 owns that table but exports no user directory, so this adapter reads
+// only `id` and `name` for actor labels. It never writes.
 // ---------------------------------------------------------------------------
 
 export interface UserDirectory {
