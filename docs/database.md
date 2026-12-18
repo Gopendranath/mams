@@ -54,12 +54,13 @@ values are already validated by Zod and the service layer.
 
 | Command | Behavior |
 |---|---|
+| `pnpm seed` | Single entry point: always seeds reference data, then creates the first Admin only when `ADMIN_EMAIL`/`ADMIN_PASSWORD` are set. An existing Admin account is reported as skipped, not an error. |
 | `pnpm db:seed` | Inserts two example bases (`ALPHA`, `BRAVO`) and three equipment types with fixed IDs. Idempotent: existing rows are left untouched (`ON CONFLICT DO NOTHING`). Never updates or deletes. |
 | `pnpm seed:admin` | Creates the first Admin from `ADMIN_EMAIL`/`ADMIN_PASSWORD` using the same credential provisioning path as user administration. Refuses to run when an account with that email exists; it never resets a password. The password is hashed before the transaction and is never logged. |
 
 `seed:admin` needs `DATABASE_PATH`, `BETTER_AUTH_SECRET` and both admin
 variables. Remove `ADMIN_EMAIL`/`ADMIN_PASSWORD` from the environment after
-seeding (LLD 02 §5.2). Both commands load `.env` when present
+seeding (LLD 02 §5.2). All three commands load `.env` when present
 (`--env-file-if-exists`), so explicit environment variables still win.
 
 ## Backup and restore
