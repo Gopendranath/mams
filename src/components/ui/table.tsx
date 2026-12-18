@@ -3,18 +3,25 @@
 import type * as React from "react";
 import { cn } from "cn";
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+function Table({
+  className,
+  containerLabel,
+  ...props
+}: React.ComponentProps<"table"> & { containerLabel?: string }) {
   return (
-    <div
+    <section
       data-slot="table-container"
-      className="relative w-full overflow-x-auto"
+      className="relative w-full overflow-x-auto focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-none"
+      aria-label={containerLabel}
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region needs a tab stop to be keyboard scrollable (WCAG 2.1.1).
+      tabIndex={0}
     >
       <table
         data-slot="table"
         className={cn("w-full caption-bottom text-sm", className)}
         {...props}
       />
-    </div>
+    </section>
   );
 }
 

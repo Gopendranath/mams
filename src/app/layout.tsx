@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { IBM_Plex_Mono, Instrument_Serif, Inter } from "next/font/google";
+import { Toaster } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -30,7 +31,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         plexMono.variable,
       )}
     >
-      <body className="min-h-svh antialiased">{children}</body>
+      <body className="min-h-svh antialiased">
+        {children}
+        <Toaster />
+      </body>
     </html>
   );
 }
