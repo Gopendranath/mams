@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { EnvValidationError, loadEnv } from "./env";
 
@@ -8,7 +9,7 @@ describe("loadEnv", () => {
   it("applies documented defaults", () => {
     const env = loadEnv({ ...base });
     expect(env.NODE_ENV).toBe("development");
-    expect(env.DATABASE_PATH).toBe("./data/dev.db");
+    expect(env.DATABASE_PATH).toBe(resolve("./data/dev.db"));
     expect(env.BETTER_AUTH_URL).toBe("http://localhost:3000");
     expect(env.LOG_LEVEL).toBe("info");
     expect(env.IDEMPOTENCY_TTL_DAYS).toBe(30);
@@ -36,16 +37,16 @@ describe("loadEnv", () => {
     );
   });
 
-  it("requires an absolute DATABASE_PATH in production", () => {
-    expect(() =>
+  it("resolves a relative DATABASE_PATH identically in dev and production", () => {
+    expect(
       loadEnv({
         ...base,
         NODE_ENV: "production",
         DATABASE_PATH: "relative.db",
-      }),
-    ).toThrowError(/DATABASE_PATH: Must be an absolute path/);
-    expect(() => loadEnv({ ...base, NODE_ENV: "production" })).toThrowError(
-      /DATABASE_PATH: Required in production/,
+      }).DATABASE_PATH,
+    ).toBe(resolve("relative.db"));
+    expect(loadEnv({ ...base, NODE_ENV: "production" }).DATABASE_PATH).toBe(
+      resolve("./data/dev.db"),
     );
   });
 

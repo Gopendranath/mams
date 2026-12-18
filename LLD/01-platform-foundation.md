@@ -96,7 +96,7 @@ Invariants: a row exists only for a committed 2xx command (no visible in-progres
 | Variable | Required | Default | Validation | Consumer |
 |---|---|---|---|---|
 | `NODE_ENV` | no | `development` | `development \| test \| production` | All |
-| `DATABASE_PATH` | production: yes | `./data/dev.db` (dev/test) | Non-empty; absolute in production; parent dir must exist in production | DB client, Drizzle Kit, scripts |
+| `DATABASE_PATH` | no | `./data/dev.db` | Non-empty; relative values resolve from the working directory in every environment; the DB client creates the parent directory | DB client, Drizzle Kit, scripts |
 | `BETTER_AUTH_SECRET` | yes | none | Min 32 chars; never logged | LLD 02 |
 | `BETTER_AUTH_URL` | yes | `http://localhost:3000` (dev/test) | Absolute http(s) URL; trailing slash normalized | LLD 02, origin check |
 | `LOG_LEVEL` | no | `info` (`silent` in test) | `fatal \| error \| warn \| info \| debug \| trace \| silent` | Logger |

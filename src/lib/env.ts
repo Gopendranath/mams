@@ -1,4 +1,4 @@
-import { isAbsolute } from "node:path";
+import { resolve } from "node:path";
 import { z } from "zod";
 
 export type NodeEnv = "development" | "test" | "production";
@@ -91,14 +91,9 @@ export function loadEnv(
   const nodeEnv = data.NODE_ENV;
   const problems: string[] = [];
 
-  const databasePath = data.DATABASE_PATH ?? DEFAULT_DATABASE_PATH;
-  if (nodeEnv === "production") {
-    if (!data.DATABASE_PATH) {
-      problems.push("DATABASE_PATH: Required in production");
-    } else if (!isAbsolute(databasePath)) {
-      problems.push("DATABASE_PATH: Must be an absolute path in production");
-    }
-  }
+  // Relative paths are resolved against the working directory, in every
+  // environment, so dev and start behave identically.
+  const databasePath = resolve(data.DATABASE_PATH ?? DEFAULT_DATABASE_PATH);
 
   const rawAuthUrl = data.BETTER_AUTH_URL ?? DEFAULT_AUTH_URL;
   let authUrl = rawAuthUrl;

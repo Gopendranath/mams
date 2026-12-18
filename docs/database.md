@@ -1,7 +1,7 @@
 # Database operations
 
 SQLite (WAL) through `better-sqlite3` and Drizzle ORM. The database file is
-`DATABASE_PATH` (`./data/dev.db` by default, absolute in production).
+`DATABASE_PATH` (default `./data/dev.db`; relative values resolve from the working directory in every environment).
 
 ## Migrations
 

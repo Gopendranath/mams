@@ -251,7 +251,6 @@ Kindly test the following, sign in as the role mentioned for each item, and tick
 | `node` or `pnpm` is not recognised | Close and reopen the terminal. If it still fails, reinstall Node.js / pnpm and restart the computer. |
 | `Port 3000 is already in use` | Another application is using the same port. Close it, or stop any old MAMS terminal with `Ctrl + C`, then run `pnpm dev` again. |
 | `Invalid environment configuration` | The `.env` file is missing or incomplete. Repeat Step 5 and make sure `BETTER_AUTH_SECRET` is filled. |
-| `DATABASE_PATH: Must be an absolute path in production` | You ran `pnpm start`, which runs in production mode. For local review use `pnpm dev`. If you really want `pnpm start`, set `DATABASE_PATH` in `.env` to the full path of the database file (for example `D:\Codes\MAS_MAN\data\dev.db`). |
 | `Cannot find module` | Run `pnpm install` again. |
 | The database looks wrong or you forgot the password | Stop the server (`Ctrl + C`), delete the files `data/dev.db`, `data/dev.db-shm` and `data/dev.db-wal`, then run `pnpm db:migrate` and `pnpm seed` again. |
 | The page does not open | Check the terminal: the server must still be running. Open <http://localhost:3000> exactly. |
