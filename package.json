@@ -22,6 +22,7 @@
     "postinstall": "node scripts/prepare-deploy-db.mjs"
   },
   "dependencies": {
+    "@netlify/blobs": "^11.1.13",
     "better-auth": "^1.7.30",
     "better-sqlite3": "^13.2.0",
     "class-variance-authority": "^0.7.1",
