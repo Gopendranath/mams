@@ -21,6 +21,8 @@ pnpm dev
 
 Open http://localhost:3000 and sign in with one of the demo accounts below.
 
+For a step-by-step, non-programmer walkthrough (setup, demo logins, test checklist and troubleshooting), see [`REVIEWER_GUIDE.md`](./REVIEWER_GUIDE.md).
+
 The local database lives at `./data/dev.db` (gitignored, WAL mode). `pnpm seed`
 is the supported way to get a working development database. Public sign-up is
 disabled (see `LLD/02`): accounts come from the seed or from an Admin.
