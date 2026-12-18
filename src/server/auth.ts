@@ -160,6 +160,11 @@ export const auth = betterAuth({
   // Netlify functions each get their own SQLite copy, so sessions must live
   // in shared storage there. Locally SQLite stays authoritative.
   secondaryStorage,
+  // Rate-limit counters stay per-instance in memory: the shared counter path
+  // is what hung sign-in against Blobs.
+  rateLimit: {
+    storage: "memory",
+  },
   emailAndPassword: {
     enabled: true,
     // Accounts are Admin-provisioned (HLD A10); no public registration.
