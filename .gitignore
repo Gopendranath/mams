@@ -49,3 +49,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# submission artifacts (the PDF lists working demo credentials)
+/MAMS-Project-Report.pdf
+/mams-submission.zip
